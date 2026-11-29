@@ -1,0 +1,26 @@
+{
+  "batch_id": "reference_curation",
+  "contract_version": "1.0.0",
+  "policy": "curation",
+  "validated_at": "2026-11-29T14:48:15.793566+00:00",
+  "status": "APPROVED_WITH_QUARANTINE",
+  "reason": "22483 registro(s) em quarentena (21.41%)",
+  "n_rows": 105000,
+  "n_valid": 82517,
+  "n_quarantined": 22483,
+  "failure_rate": 0.2141,
+  "violations_by_rule": {
+    "R2": 7,
+    "R3": 20723,
+    "R4": 182,
+    "R5": 169,
+    "R6": 2721,
+    "R8": 351,
+    "R9": 1484
+  },
+  "warnings_by_rule": {
+    "W1": 45,
+    "W2": 341,
+    "W3": 2322
+  }
+}

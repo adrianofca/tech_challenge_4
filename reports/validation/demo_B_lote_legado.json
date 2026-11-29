@@ -1,0 +1,23 @@
+{
+  "batch_id": "demo_B_lote_legado",
+  "contract_version": "1.0.0",
+  "policy": "gate",
+  "validated_at": "2026-11-29T14:50:01.555109+00:00",
+  "status": "BLOCKED",
+  "reason": "B2: 19.8% de registros inválidos (> 5%)",
+  "n_rows": 1000,
+  "n_valid": 0,
+  "n_quarantined": 198,
+  "failure_rate": 0.198,
+  "violations_by_rule": {
+    "R2": 1,
+    "R3": 183,
+    "R5": 1,
+    "R6": 28,
+    "R9": 15
+  },
+  "warnings_by_rule": {
+    "W2": 10,
+    "W3": 26
+  }
+}

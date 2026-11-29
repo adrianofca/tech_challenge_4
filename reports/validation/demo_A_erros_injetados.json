@@ -1,0 +1,26 @@
+{
+  "batch_id": "demo_A_erros_injetados",
+  "contract_version": "1.0.0",
+  "policy": "gate",
+  "validated_at": "2026-11-29T14:50:01.536092+00:00",
+  "status": "APPROVED_WITH_QUARANTINE",
+  "reason": "8 registro(s) em quarentena (0.80%)",
+  "n_rows": 1000,
+  "n_valid": 992,
+  "n_quarantined": 8,
+  "failure_rate": 0.008,
+  "violations_by_rule": {
+    "R2": 1,
+    "R3": 1,
+    "R4": 1,
+    "R5": 1,
+    "R6": 1,
+    "R7": 1,
+    "R8": 1,
+    "R9": 1
+  },
+  "warnings_by_rule": {
+    "W1": 3,
+    "W3": 21
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "batch_id": "demo_C_quebra_schema",
+  "contract_version": "1.0.0",
+  "policy": "gate",
+  "validated_at": "2026-11-29T14:50:01.561617+00:00",
+  "status": "BLOCKED",
+  "reason": "Falha estrutural (R1): monthly_income",
+  "n_rows": 1000,
+  "n_valid": 0,
+  "n_quarantined": 1000,
+  "failure_rate": 1.0,
+  "violations_by_rule": {
+    "R1": 1
+  },
+  "warnings_by_rule": {
+    "W3": 20
+  }
+}

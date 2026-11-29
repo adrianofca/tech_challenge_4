@@ -1,0 +1,158 @@
+# Data Contract versionado — gerado por `uv run python -m src.contracts.schema`.
+# Não editar manualmente: altere src/contracts/schema.py e incremente a versão.
+contract:
+  name: credit_scoring_input
+  version: 1.0.0
+  owner: Time de Risco de Crédito / MLOps
+  description: Contrato de entrada do modelo de Credit Scoring (Give Me Some Credit).
+  batch_policy:
+    min_rows: 100
+    max_failure_rate: 0.05
+    on_row_failure: quarentena do registro
+    on_batch_failure: bloqueio do lote inteiro
+    on_structural_failure: bloqueio do lote inteiro
+  rules:
+    hard:
+      R1: 'Estrutura: colunas obrigatórias presentes e com tipo correto'
+      R2: age entre 18 e 100
+      R3: monthly_income não nula e >= 0
+      R4: atrasos (30-59, 60-89, 90+) entre 0 e 20 (bloqueia códigos sentinela 96/98)
+      R5: revolving_utilization entre 0 e 10
+      R6: dependents não nulo, entre 0 e 20
+      R7: serious_dlqin2yrs em {0, 1}
+      R8: sem registros duplicados (features + alvo) e record_id único
+      R9: debt_ratio >= 0 e coerente com a renda declarada (<= 10)
+    soft_warnings:
+      W1: monthly_income > 100.000 (renda atípica)
+      W2: age > 90 (idade atípica)
+      W3: revolving_utilization > 1 (uso acima do limite de crédito)
+    batch:
+      B1: lote com pelo menos 100 registros
+      B2: taxa de registros inválidos <= 5%
+hard_schema:
+  schema_type: dataframe
+  api: pandas
+  columns:
+    record_id:
+      dtype: int64
+      unique: true
+    age:
+      dtype: int64
+      in_range:
+        min_value: 18
+        max_value: 100
+        include_min: true
+        include_max: true
+        error: 'R2: age entre 18 e 100'
+    monthly_income:
+      dtype: float64
+      greater_than_or_equal_to:
+        min_value: 0
+        error: 'R3: monthly_income não nula e >= 0'
+    revolving_utilization:
+      dtype: float64
+      in_range:
+        min_value: 0
+        max_value: 10
+        include_min: true
+        include_max: true
+        error: 'R5: revolving_utilization entre 0 e 10'
+    dependents:
+      dtype: float64
+      in_range:
+        min_value: 0
+        max_value: 20
+        include_min: true
+        include_max: true
+        error: 'R6: dependents não nulo, entre 0 e 20'
+    debt_ratio:
+      dtype: float64
+      greater_than_or_equal_to:
+        min_value: 0
+        error: 'R9: debt_ratio >= 0 e coerente com a renda declarada (<= 10)'
+    open_credit_lines:
+      dtype: int64
+      greater_than_or_equal_to: 0
+    real_estate_loans:
+      dtype: int64
+      greater_than_or_equal_to: 0
+    past_due_30_59:
+      dtype: int64
+      in_range:
+        min_value: 0
+        max_value: 20
+        include_min: true
+        include_max: true
+        error: 'R4: atrasos (30-59, 60-89, 90+) entre 0 e 20 (bloqueia códigos sentinela
+          96/98)'
+    past_due_60_89:
+      dtype: int64
+      in_range:
+        min_value: 0
+        max_value: 20
+        include_min: true
+        include_max: true
+        error: 'R4: atrasos (30-59, 60-89, 90+) entre 0 e 20 (bloqueia códigos sentinela
+          96/98)'
+    past_due_90:
+      dtype: int64
+      in_range:
+        min_value: 0
+        max_value: 20
+        include_min: true
+        include_max: true
+        error: 'R4: atrasos (30-59, 60-89, 90+) entre 0 e 20 (bloqueia códigos sentinela
+          96/98)'
+    serious_dlqin2yrs:
+      dtype: int64
+      required: false
+      isin:
+        allowed_values:
+        - 0
+        - 1
+        error: 'R7: serious_dlqin2yrs em {0, 1}'
+  checks:
+  - columns:
+    - revolving_utilization
+    - age
+    - past_due_30_59
+    - debt_ratio
+    - monthly_income
+    - open_credit_lines
+    - past_due_90
+    - real_estate_loans
+    - past_due_60_89
+    - dependents
+    - serious_dlqin2yrs
+    options:
+      check_name: no_duplicate_rows
+      error: 'R8: sem registros duplicados (features + alvo) e record_id único'
+  - max_ratio: 10
+    options:
+      check_name: debt_ratio_coherent
+      error: 'R9: debt_ratio >= 0 e coerente com a renda declarada (<= 10)'
+  name: credit_scoring_input_hard
+soft_schema:
+  schema_type: dataframe
+  api: pandas
+  columns:
+    monthly_income:
+      dtype: float64
+      nullable: true
+      required: false
+      less_than_or_equal_to:
+        max_value: 100000
+        error: 'W1: monthly_income > 100.000 (renda atípica)'
+    age:
+      dtype: int64
+      required: false
+      less_than_or_equal_to:
+        max_value: 90
+        error: 'W2: age > 90 (idade atípica)'
+    revolving_utilization:
+      dtype: float64
+      required: false
+      less_than_or_equal_to:
+        max_value: 1
+        error: 'W3: revolving_utilization > 1 (uso acima do limite de crédito)'
+  name: credit_scoring_input_soft
