@@ -1,0 +1,26 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+
+# Dados: nunca versionar (LGPD — minimização e controle de acesso)
+data/raw/*
+!data/raw/.gitkeep
+data/processed/*
+!data/processed/.gitkeep
+
+# MLflow (tracking local)
+mlruns/
+mlartifacts/
+mlflow.db
+
+# Segredos / ambiente
+.env
+
+# IDE / SO
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store
