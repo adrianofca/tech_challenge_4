@@ -12,6 +12,12 @@ DOCS_DIR = ROOT_DIR / "docs"
 RAW_TRAINING_FILE = DATA_RAW_DIR / "cs-training.csv"
 REFERENCE_FILE = DATA_PROCESSED_DIR / "reference.csv"
 PRODUCTION_FILE = DATA_PROCESSED_DIR / "production.csv"
+REFERENCE_CLEAN_FILE = DATA_PROCESSED_DIR / "reference_clean.csv"
+PRODUCTION_CLEAN_FILE = DATA_PROCESSED_DIR / "production_clean.csv"
+
+MODELS_DIR = ROOT_DIR / "models"
+MODEL_FILE = MODELS_DIR / "baseline_xgb.json"
+MODEL_METADATA_FILE = MODELS_DIR / "baseline_metadata.json"
 
 RANDOM_SEED = 42
 PRODUCTION_SIZE = 0.30

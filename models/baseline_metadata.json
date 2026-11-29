@@ -1,0 +1,116 @@
+{
+  "model_name": "credit_scoring_baseline",
+  "model_version": "1.0.0",
+  "algorithm": "XGBClassifier (xgboost 3.4.1)",
+  "trained_at": "2026-11-29T14:52:14.341013+00:00",
+  "features": [
+    "revolving_utilization",
+    "age",
+    "past_due_30_59",
+    "debt_ratio",
+    "monthly_income",
+    "open_credit_lines",
+    "past_due_90",
+    "real_estate_loans",
+    "past_due_60_89",
+    "dependents"
+  ],
+  "target": "serious_dlqin2yrs",
+  "decision_threshold": 0.487527,
+  "decision_rule": "score >= threshold => negar crédito (alto risco)",
+  "hyperparams": {
+    "n_estimators": 400,
+    "max_depth": 4,
+    "learning_rate": 0.05,
+    "subsample": 0.8,
+    "colsample_bytree": 0.8,
+    "min_child_weight": 5,
+    "eval_metric": "auc",
+    "random_state": 42,
+    "n_jobs": -1,
+    "scale_pos_weight": 13.3507
+  },
+  "lineage": {
+    "training_data": "reference_clean.csv",
+    "training_data_sha256": "327506548dde14edd2e5973726a309889d71327e865d7b945fc63470299ae565",
+    "data_contract_version": "1.0.0",
+    "n_train": 66013,
+    "n_validation": 16504
+  },
+  "metrics": {
+    "train": {
+      "auc": 0.8855,
+      "gini": 0.7711,
+      "ks": 0.6057,
+      "brier": 0.1374,
+      "precision": 0.2287,
+      "recall": 0.8096,
+      "f1": 0.3567,
+      "approval_rate": 0.7534,
+      "default_rate": 0.0697
+    },
+    "validation": {
+      "auc": 0.8609,
+      "gini": 0.7218,
+      "ks": 0.5638,
+      "brier": 0.1396,
+      "precision": 0.2183,
+      "recall": 0.7704,
+      "f1": 0.3402,
+      "approval_rate": 0.7541,
+      "default_rate": 0.0697
+    }
+  },
+  "feature_importance": [
+    {
+      "feature": "revolving_utilization",
+      "permutation_auc_drop": 0.0713,
+      "xgb_gain": 232.3
+    },
+    {
+      "feature": "past_due_90",
+      "permutation_auc_drop": 0.0318,
+      "xgb_gain": 406.31
+    },
+    {
+      "feature": "past_due_30_59",
+      "permutation_auc_drop": 0.0275,
+      "xgb_gain": 271.15
+    },
+    {
+      "feature": "past_due_60_89",
+      "permutation_auc_drop": 0.016,
+      "xgb_gain": 215.05
+    },
+    {
+      "feature": "age",
+      "permutation_auc_drop": 0.0103,
+      "xgb_gain": 37.05
+    },
+    {
+      "feature": "debt_ratio",
+      "permutation_auc_drop": 0.0069,
+      "xgb_gain": 42.58
+    },
+    {
+      "feature": "monthly_income",
+      "permutation_auc_drop": 0.0064,
+      "xgb_gain": 31.35
+    },
+    {
+      "feature": "open_credit_lines",
+      "permutation_auc_drop": 0.0048,
+      "xgb_gain": 35.15
+    },
+    {
+      "feature": "real_estate_loans",
+      "permutation_auc_drop": 0.0027,
+      "xgb_gain": 55.75
+    },
+    {
+      "feature": "dependents",
+      "permutation_auc_drop": 0.0007,
+      "xgb_gain": 27.18
+    }
+  ]
+}
