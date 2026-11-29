@@ -12,13 +12,14 @@ Uso:
 """
 
 import logging
+from typing import NamedTuple
 
 import numpy as np
 import pandas as pd
 
 from src.config import (
-    DATA_PROCESSED_DIR,
     FEATURES,
+    PRODUCTION_CLEAN_FILE,
     PRODUCTION_FILE,
     RANDOM_SEED,
     REPORTS_DIR,
@@ -32,35 +33,53 @@ logger = logging.getLogger(__name__)
 BATCH_SIZE = 1_000
 OUTPUT_FILE = REPORTS_DIR / "contract_validation.md"
 
-# (linha, regra esperada, descrição do erro, coluna, valor)
+
+class Injection(NamedTuple):
+    row: int
+    rule_id: str
+    description: str
+    column: str | None  # None => duplica a linha anterior
+    value: float | None
+
+
+class Scenario(NamedTuple):
+    title: str
+    expected: str
+    result: ValidationResult
+
+
 INJECTIONS = [
-    (0, "R2", "Cliente menor de idade (age = 15)", "age", 15),
-    (1, "R3", "Renda mensal ausente", "monthly_income", np.nan),
-    (2, "R4", "Código sentinela 98 em atrasos 90+", "past_due_90", 98),
-    (3, "R5", "Uso de crédito rotativo implausível (50.708)", "revolving_utilization", 50_708.0),
-    (4, "R6", "Número de dependentes ausente", "dependents", np.nan),
-    (5, "R7", "Rótulo inválido (alvo = 2)", TARGET, 2),
-    (6, "R9", "Dívida 5.000x a renda (debt_ratio incoerente)", "debt_ratio", 5_000.0),
-    (8, "R8", "Registro duplicado (cópia da linha 7)", None, None),
-    (9, "W1", "Renda atípica de 150.000 (aviso, não bloqueia)", "monthly_income", 150_000.0),
+    Injection(0, "R2", "Cliente menor de idade (age = 15)", "age", 15),
+    Injection(1, "R3", "Renda mensal ausente", "monthly_income", np.nan),
+    Injection(2, "R4", "Código sentinela 98 em atrasos 90+", "past_due_90", 98),
+    Injection(
+        3, "R5", "Uso de crédito rotativo implausível (50.708)", "revolving_utilization", 50_708.0
+    ),
+    Injection(4, "R6", "Número de dependentes ausente", "dependents", np.nan),
+    Injection(5, "R7", "Rótulo inválido (alvo = 2)", TARGET, 2),
+    Injection(6, "R9", "Dívida 5.000x a renda (debt_ratio incoerente)", "debt_ratio", 5_000.0),
+    Injection(8, "R8", "Registro duplicado (cópia da linha 7)", None, None),
+    Injection(
+        9, "W1", "Renda atípica de 150.000 (aviso, não bloqueia)", "monthly_income", 150_000.0
+    ),
 ]
 
 
 def build_injected_batch(clean: pd.DataFrame) -> pd.DataFrame:
     batch = clean.sample(BATCH_SIZE, random_state=RANDOM_SEED).reset_index(drop=True)
-    for row, _, _, col, value in INJECTIONS:
-        if col is None:  # duplicata: copia features e alvo da linha anterior
-            for c in [*FEATURES, TARGET]:
-                batch.at[row, c] = batch.at[row - 1, c]
+    for injection in INJECTIONS:
+        if injection.column is None:  # duplicata: copia features e alvo da linha anterior
+            for col in [*FEATURES, TARGET]:
+                batch.at[injection.row, col] = batch.at[injection.row - 1, col]
         else:
-            batch.loc[row, col] = value
+            batch.loc[injection.row, injection.column] = injection.value
     return batch
 
 
 def _detected_rules(result: ValidationResult, row: int) -> str:
-    fails = pd.concat([result.failures, result.warnings])
-    fails = fails[fails["index"].notna()]
-    rules = sorted(set(fails.loc[fails["index"].astype(int) == row, "rule_id"]))
+    failures = pd.concat([result.failures, result.warnings])
+    failures = failures[failures["index"].notna()]
+    rules = sorted(set(failures.loc[failures["index"].astype(int) == row, "rule_id"]))
     return ", ".join(rules) or "—"
 
 
@@ -70,36 +89,45 @@ def injection_table(result: ValidationResult) -> str:
         "| Linha | Erro injetado | Regra esperada | Regra(s) detectada(s) | Ação |",
         "| --- | --- | --- | --- | --- |",
     ]
-    for row, rule, desc, *_ in INJECTIONS:
-        detected = _detected_rules(result, row)
-        action = "Quarentena" if row in quarantined else "Aceito (apenas log)"
-        ok = "✅" if rule in detected else "❌"
-        lines.append(f"| {row} | {desc} | {rule} | {ok} {detected} | {action} |")
+    for injection in INJECTIONS:
+        detected = _detected_rules(result, injection.row)
+        action = "Quarentena" if injection.row in quarantined else "Aceito (apenas log)"
+        mark = "✅" if injection.rule_id in detected else "❌"
+        lines.append(
+            f"| {injection.row} | {injection.description} | {injection.rule_id} "
+            f"| {mark} {detected} | {action} |"
+        )
     return "\n".join(lines)
 
 
-def scenario_section(title: str, expected: str, result: ValidationResult) -> list[str]:
-    s = result.summary()
+def scenario_section(scenario: Scenario) -> list[str]:
+    summary = scenario.result.summary()
     return [
-        f"### {title}",
+        f"### {scenario.title}",
         "",
-        f"- **Esperado:** {expected}",
-        f"- **Status:** `{s['status']}`",
-        f"- **Motivo:** {s['reason']}",
+        f"- **Esperado:** {scenario.expected}",
+        f"- **Status:** `{summary['status']}`",
+        f"- **Motivo:** {summary['reason']}",
         (
-            f"- **Registros:** {s['n_rows']} recebidos · {s['n_valid']} aceitos · "
-            f"{s['n_quarantined']} em quarentena ({s['failure_rate']:.2%})"
+            f"- **Registros:** {summary['n_rows']} recebidos · {summary['n_valid']} aceitos · "
+            f"{summary['n_quarantined']} em quarentena ({summary['failure_rate']:.2%})"
         ),
-        f"- **Violações por regra:** `{s['violations_by_rule']}`",
-        f"- **Avisos por regra:** `{s['warnings_by_rule']}`",
+        f"- **Violações por regra:** `{summary['violations_by_rule']}`",
+        f"- **Avisos por regra:** `{summary['warnings_by_rule']}`",
         "",
     ]
 
 
-def build_report(results: dict[str, tuple[str, ValidationResult]]) -> str:
-    rules = "\n".join(f"| {k} | Rígida | {v} |" for k, v in RULES.items())
-    warns = "\n".join(f"| {k} | Aviso | {v} |" for k, v in WARNINGS.items())
-    batch = "\n".join(f"| {k} | Lote | {v} |" for k, v in BATCH_RULES.items())
+def _rules_table() -> str:
+    rows = [
+        *(f"| {rule_id} | Rígida | {text} |" for rule_id, text in RULES.items()),
+        *(f"| {rule_id} | Aviso | {text} |" for rule_id, text in WARNINGS.items()),
+        *(f"| {rule_id} | Lote | {text} |" for rule_id, text in BATCH_RULES.items()),
+    ]
+    return "\n".join(["| ID | Severidade | Regra |", "| --- | --- | --- |", *rows])
+
+
+def build_report(scenarios: list[Scenario]) -> str:
     parts = [
         "# Evidência — Contrato de Dados interceptando lotes inválidos",
         "",
@@ -110,50 +138,57 @@ def build_report(results: dict[str, tuple[str, ValidationResult]]) -> str:
         "",
         "## Regras do contrato",
         "",
-        "| ID | Severidade | Regra |",
-        "| --- | --- | --- |",
-        rules,
-        warns,
-        batch,
+        _rules_table(),
         "",
         "## Cenários de ingestão",
         "",
     ]
-    for title, (expected, result) in results.items():
-        parts += scenario_section(title, expected, result)
-        if title.startswith("A."):
-            parts += [injection_table(result), ""]
+    for scenario in scenarios:
+        parts += scenario_section(scenario)
+        if scenario.title.startswith("A."):
+            parts += [injection_table(scenario.result), ""]
     return "\n".join(parts)
+
+
+# (batch_id, título, resultado esperado) — na mesma ordem dos lotes de run_scenarios
+SCENARIO_SPECS = [
+    (
+        "demo_A_erros_injetados",
+        "A. Lote com um erro injetado por regra",
+        "registros inválidos em quarentena; lote segue (taxa < 5%)",
+    ),
+    (
+        "demo_B_lote_legado",
+        "B. Lote bruto do sistema legado",
+        "lote BLOQUEADO por excesso de registros inválidos (B2)",
+    ),
+    (
+        "demo_C_quebra_schema",
+        "C. Quebra de schema (coluna ausente)",
+        "lote BLOQUEADO por falha estrutural (R1)",
+    ),
+]
+
+
+def run_scenarios(clean: pd.DataFrame, raw: pd.DataFrame) -> list[Scenario]:
+    batches = [
+        build_injected_batch(clean),
+        raw.sample(BATCH_SIZE, random_state=RANDOM_SEED),
+        clean.sample(BATCH_SIZE, random_state=RANDOM_SEED).drop(columns="monthly_income"),
+    ]
+    return [
+        Scenario(title, expected, validate_batch(batch, batch_id=batch_id))
+        for (batch_id, title, expected), batch in zip(SCENARIO_SPECS, batches, strict=True)
+    ]
 
 
 def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
-    clean = pd.read_csv(DATA_PROCESSED_DIR / "production_clean.csv")
-    raw = pd.read_csv(PRODUCTION_FILE)
-
-    batch_a = build_injected_batch(clean)
-    batch_b = raw.sample(BATCH_SIZE, random_state=RANDOM_SEED)
-    batch_c = clean.sample(BATCH_SIZE, random_state=RANDOM_SEED).drop(columns="monthly_income")
-
-    results = {
-        "A. Lote com um erro injetado por regra": (
-            "registros inválidos em quarentena; lote segue (taxa < 5%)",
-            validate_batch(batch_a, batch_id="demo_A_erros_injetados"),
-        ),
-        "B. Lote bruto do sistema legado": (
-            "lote BLOQUEADO por excesso de registros inválidos (B2)",
-            validate_batch(batch_b, batch_id="demo_B_lote_legado"),
-        ),
-        "C. Quebra de schema (coluna ausente)": (
-            "lote BLOQUEADO por falha estrutural (R1)",
-            validate_batch(batch_c, batch_id="demo_C_quebra_schema"),
-        ),
-    }
-    for _, result in results.values():
-        log_result(result)
-        persist_result(result)
-
-    OUTPUT_FILE.write_text(build_report(results), encoding="utf-8")
+    scenarios = run_scenarios(pd.read_csv(PRODUCTION_CLEAN_FILE), pd.read_csv(PRODUCTION_FILE))
+    for scenario in scenarios:
+        log_result(scenario.result)
+        persist_result(scenario.result)
+    OUTPUT_FILE.write_text(build_report(scenarios), encoding="utf-8")
     logger.info("Evidência salva em %s", OUTPUT_FILE)
 
 

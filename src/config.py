@@ -7,7 +7,6 @@ ROOT_DIR = Path(__file__).resolve().parents[1]
 DATA_RAW_DIR = ROOT_DIR / "data" / "raw"
 DATA_PROCESSED_DIR = ROOT_DIR / "data" / "processed"
 REPORTS_DIR = ROOT_DIR / "reports"
-DOCS_DIR = ROOT_DIR / "docs"
 
 RAW_TRAINING_FILE = DATA_RAW_DIR / "cs-training.csv"
 REFERENCE_FILE = DATA_PROCESSED_DIR / "reference.csv"

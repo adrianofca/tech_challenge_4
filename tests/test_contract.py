@@ -31,7 +31,7 @@ def clean_batch() -> pd.DataFrame:
     )
 
 
-def test_clean_batch_is_approved(clean_batch):
+def test_clean_batch_is_approved(clean_batch: pd.DataFrame) -> None:
     result = validate_batch(clean_batch, "test_clean")
     assert result.status == "APPROVED"
     assert len(result.valid) == N_ROWS
@@ -53,7 +53,9 @@ def test_clean_batch_is_approved(clean_batch):
         ("R9", "debt_ratio", -1.0),
     ],
 )
-def test_row_rule_quarantines_record(clean_batch, rule, column, value):
+def test_row_rule_quarantines_record(
+    clean_batch: pd.DataFrame, rule: str, column: str, value: float
+) -> None:
     clean_batch.loc[0, column] = value
     result = validate_batch(clean_batch, f"test_{rule}")
     assert result.status == "APPROVED_WITH_QUARANTINE"
@@ -62,7 +64,7 @@ def test_row_rule_quarantines_record(clean_batch, rule, column, value):
     assert len(result.valid) == N_ROWS - 1
 
 
-def test_duplicate_record_is_quarantined(clean_batch):
+def test_duplicate_record_is_quarantined(clean_batch: pd.DataFrame) -> None:
     batch = pd.concat([clean_batch, clean_batch.iloc[[0]].assign(record_id=999)])
     result = validate_batch(batch, "test_R8")
     assert result.status == "APPROVED_WITH_QUARANTINE"
@@ -70,27 +72,27 @@ def test_duplicate_record_is_quarantined(clean_batch):
     assert len(result.quarantine) == 1
 
 
-def test_missing_column_blocks_batch(clean_batch):
+def test_missing_column_blocks_batch(clean_batch: pd.DataFrame) -> None:
     result = validate_batch(clean_batch.drop(columns="monthly_income"), "test_R1")
     assert result.status == "BLOCKED"
     assert "R1" in result.reason
     assert result.valid.empty
 
 
-def test_wrong_dtype_blocks_batch(clean_batch):
+def test_wrong_dtype_blocks_batch(clean_batch: pd.DataFrame) -> None:
     clean_batch["age"] = clean_batch["age"].astype(str)
     result = validate_batch(clean_batch, "test_R1_dtype")
     assert result.status == "BLOCKED"
     assert "R1" in result.reason
 
 
-def test_small_batch_is_blocked(clean_batch):
+def test_small_batch_is_blocked(clean_batch: pd.DataFrame) -> None:
     result = validate_batch(clean_batch.head(10), "test_B1")
     assert result.status == "BLOCKED"
     assert result.reason.startswith("B1")
 
 
-def test_high_failure_rate_blocks_batch(clean_batch):
+def test_high_failure_rate_blocks_batch(clean_batch: pd.DataFrame) -> None:
     clean_batch.loc[: int(N_ROWS * 0.10), "age"] = 10  # ~10% inválidos
     result = validate_batch(clean_batch, "test_B2")
     assert result.status == "BLOCKED"
@@ -98,19 +100,19 @@ def test_high_failure_rate_blocks_batch(clean_batch):
     assert result.valid.empty
 
 
-def test_curation_policy_never_blocks_by_rate(clean_batch):
+def test_curation_policy_never_blocks_by_rate(clean_batch: pd.DataFrame) -> None:
     clean_batch.loc[: int(N_ROWS * 0.50), "age"] = 10
     result = validate_batch(clean_batch, "test_curation", policy="curation")
     assert result.status == "APPROVED_WITH_QUARANTINE"
 
 
-def test_warning_does_not_quarantine(clean_batch):
+def test_warning_does_not_quarantine(clean_batch: pd.DataFrame) -> None:
     clean_batch.loc[0, "monthly_income"] = 150_000.0
     result = validate_batch(clean_batch, "test_W1")
     assert result.status == "APPROVED"
     assert result.summary()["warnings_by_rule"] == {"W1": 1}
 
 
-def test_scoring_batch_without_target_is_valid(clean_batch):
+def test_scoring_batch_without_target_is_valid(clean_batch: pd.DataFrame) -> None:
     result = validate_batch(clean_batch.drop(columns=TARGET), "test_no_target")
     assert result.status == "APPROVED"

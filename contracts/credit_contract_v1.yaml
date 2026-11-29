@@ -145,12 +145,14 @@ soft_schema:
         error: 'W1: monthly_income > 100.000 (renda atípica)'
     age:
       dtype: int64
+      nullable: true
       required: false
       less_than_or_equal_to:
         max_value: 90
         error: 'W2: age > 90 (idade atípica)'
     revolving_utilization:
       dtype: float64
+      nullable: true
       required: false
       less_than_or_equal_to:
         max_value: 1
