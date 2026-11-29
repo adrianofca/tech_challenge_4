@@ -1,6 +1,6 @@
 """Análise exploratória do dataset bruto.
 
-Gera docs/exploracao_dados.md com o perfil das colunas e as anomalias
+Gera reports/exploracao_dados.md com o perfil das colunas e as anomalias
 que fundamentam as regras do contrato de dados (Etapa 1).
 
 Uso:
@@ -9,10 +9,10 @@ Uso:
 
 import pandas as pd
 
-from src.config import DOCS_DIR, FEATURES, ID_COLUMN, PAST_DUE_COLUMNS, TARGET
+from src.config import FEATURES, ID_COLUMN, PAST_DUE_COLUMNS, REPORTS_DIR, TARGET
 from src.data.load import load_raw
 
-OUTPUT_FILE = DOCS_DIR / "exploracao_dados.md"
+OUTPUT_FILE = REPORTS_DIR / "exploracao_dados.md"
 
 
 def _md_table(df: pd.DataFrame) -> str:
@@ -97,7 +97,7 @@ def build_report(df: pd.DataFrame) -> str:
 def main() -> None:
     df = load_raw()
     report = build_report(df)
-    DOCS_DIR.mkdir(parents=True, exist_ok=True)
+    REPORTS_DIR.mkdir(parents=True, exist_ok=True)
     OUTPUT_FILE.write_text(report, encoding="utf-8")
     print(report)
     print(f"\nRelatório salvo em {OUTPUT_FILE}")
