@@ -1,0 +1,18 @@
+{
+  "batch_id": "production_drifted",
+  "contract_version": "1.0.0",
+  "policy": "gate",
+  "validated_at": "2026-12-05T19:06:24.158210+00:00",
+  "status": "APPROVED",
+  "reason": "Todos os registros válidos",
+  "n_rows": 35252,
+  "n_valid": 35252,
+  "n_quarantined": 0,
+  "failure_rate": 0.0,
+  "violations_by_rule": {},
+  "warnings_by_rule": {
+    "W1": 41,
+    "W2": 75,
+    "W3": 8050
+  }
+}

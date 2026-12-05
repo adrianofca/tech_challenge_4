@@ -13,6 +13,7 @@ REFERENCE_FILE = DATA_PROCESSED_DIR / "reference.csv"
 PRODUCTION_FILE = DATA_PROCESSED_DIR / "production.csv"
 REFERENCE_CLEAN_FILE = DATA_PROCESSED_DIR / "reference_clean.csv"
 PRODUCTION_CLEAN_FILE = DATA_PROCESSED_DIR / "production_clean.csv"
+PRODUCTION_DRIFTED_FILE = DATA_PROCESSED_DIR / "production_drifted.csv"
 
 MODELS_DIR = ROOT_DIR / "models"
 MODEL_FILE = MODELS_DIR / "baseline_xgb.json"
