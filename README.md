@@ -24,6 +24,12 @@ uv run python -m src.contracts.validate    # saneia as bases pelo contrato -> *_
 uv run python -m src.model.train           # treina o baseline -> models/ e reports/model_baseline.md
 uv run python -m src.contracts.bad_batch   # demonstra o contrato bloqueando lotes ruins
 
+# Etapa 2 — Simulação e detecção de drift
+uv run python -m src.drift.simulate        # aplica o drift -> production_drifted.csv
+uv run python -m src.drift.predictions     # pontua as bases -> reports/drift/predictions.md
+uv run python -m src.drift.report          # Evidently (PSI e KS) -> reports/drift/drift_*.html
+uv run python -m src.drift.summary         # painel das variáveis degradadas -> drift_summary.md
+
 # Testes
 uv run pytest
 ```
