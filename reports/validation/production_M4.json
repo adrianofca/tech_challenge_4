@@ -1,0 +1,20 @@
+{
+  "batch_id": "production_M4",
+  "contract_version": "1.0.0",
+  "policy": "gate",
+  "validated_at": "2026-12-06T14:02:38.694744+00:00",
+  "status": "APPROVED_WITH_QUARANTINE",
+  "reason": "1 registro(s) em quarentena (0.02%)",
+  "n_rows": 5875,
+  "n_valid": 5874,
+  "n_quarantined": 1,
+  "failure_rate": 0.0002,
+  "violations_by_rule": {
+    "R9": 1
+  },
+  "warnings_by_rule": {
+    "W1": 8,
+    "W2": 11,
+    "W3": 1086
+  }
+}
