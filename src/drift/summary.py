@@ -1,68 +1,58 @@
-"""Painel consolidado de drift: aponta as variáveis degradadas.
+"""Painel consolidado de drift: evolução mensal, variáveis degradadas e concept drift.
 
-Combina três medidas por coluna:
-- PSI do Evidently: bins de LARGURA IGUAL (Sturges) sobre toda a faixa de valores.
-- PSI por quantis: bins com 10% da Referência cada (padrão da indústria de crédito).
-  Corrige o ponto cego do PSI do Evidently em variáveis de cauda longa (ex.: renda).
-- KS (p-valor) do Evidently: confirma se a diferença é estatisticamente significativa.
-
-Veredito: o KS diz SE a distribuição mudou (p < 0,05); o PSI por quantis diz QUANTO
-(< 0,10 leve · 0,10-0,25 moderado · >= 0,25 significativo). Variável degradada =
-drift moderado ou significativo.
+Lê as métricas já calculadas por src/drift/report.py (sem reexecutar o Evidently).
+Veredito por coluna: o KS diz SE a distribuição mudou (p < 0,05); o PSI por quantis
+diz QUANTO (< 0,10 leve · 0,10-0,25 moderado · >= 0,25 significativo).
 
 Uso:
     uv run python -m src.drift.summary
 """
 
+import json
 import logging
 
-import numpy as np
 import pandas as pd
-from evidently.core.report import Snapshot
 
-from src.config import PRODUCTION_SCORED_FILE, REFERENCE_SCORED_FILE
-from src.drift.report import DRIFT_REPORTS_DIR, MONITORED_COLUMNS, run_drift_report, to_dataset
+from src.config import PRODUCTION_SCORED_FILE, REFERENCE_SCORED_FILE, TARGET
+from src.drift.report import DRIFT_REPORTS_DIR, METRICS_FILE, MONITORED_COLUMNS
+from src.drift.simulate import MONTH_COLUMN, N_MONTHS
+from src.drift.stats import DEGRADED_LEVELS, KS_ALPHA, PSI_MODERATE, PSI_SIGNIFICANT, severity
 from src.model.predict import load_model
-from src.reporting.markdown import df_to_md
+from src.reporting.markdown import df_to_md, md_table
 
 logger = logging.getLogger(__name__)
 
 SUMMARY_FILE = DRIFT_REPORTS_DIR / "drift_summary.md"
-N_QUANTILE_BINS = 10
-MIN_BIN_SHARE = 1e-4  # evita log(0) quando uma faixa fica vazia
-PSI_MODERATE, PSI_SIGNIFICANT = 0.10, 0.25
-KS_ALPHA = 0.05
-DEGRADED_LEVELS = ["MODERADO", "SIGNIFICATIVO"]
+N_DEBT_BANDS = 4
 
 
-def psi_quantile(reference: pd.Series, production: pd.Series) -> float:
-    """PSI com faixas definidas pelos quantis da Referência."""
-    quantiles = np.linspace(0, 1, N_QUANTILE_BINS + 1)
-    edges = np.unique(np.quantile(reference, quantiles))
-    edges[0], edges[-1] = -np.inf, np.inf
-    ref_share = np.histogram(reference, edges)[0] / len(reference)
-    prod_share = np.histogram(production, edges)[0] / len(production)
-    ref_share = np.clip(ref_share, MIN_BIN_SHARE, None)
-    prod_share = np.clip(prod_share, MIN_BIN_SHARE, None)
-    return float(np.sum((prod_share - ref_share) * np.log(prod_share / ref_share)))
+def load_monthly_metrics() -> list[dict]:
+    return json.loads(METRICS_FILE.read_text(encoding="utf-8"))["months"]
 
 
-def evidently_values(snapshot: Snapshot) -> dict[str, float]:
-    """Extrai o valor do teste por coluna (métricas ValueDrift do snapshot)."""
-    return {
-        metric["config"]["column"]: metric["value"]
-        for metric in snapshot.dict()["metrics"]
-        if metric["config"]["type"].endswith("ValueDrift")
-    }
+def verdicts(month: dict) -> dict[str, str]:
+    return {col: severity(month["psi"][col], month["ks"][col]) for col in MONITORED_COLUMNS}
 
 
-def severity(psi: float, ks_p_value: float) -> str:
-    """KS diz SE mudou; PSI diz QUANTO mudou."""
-    if ks_p_value >= KS_ALPHA:
-        return "estável"
-    if psi < PSI_MODERATE:
-        return "leve"
-    return "SIGNIFICATIVO" if psi >= PSI_SIGNIFICANT else "MODERADO"
+def degraded_columns(month: dict) -> list[str]:
+    return [col for col, level in verdicts(month).items() if level in DEGRADED_LEVELS]
+
+
+def evolution_table(months: list[dict]) -> list[dict[str, object]]:
+    """Uma linha por mês: intensidade, alerta e variáveis degradadas."""
+    rows = []
+    for month in months:
+        degraded = degraded_columns(month)
+        rows.append(
+            {
+                "mês": month["month"],
+                "intensidade": f"{month['intensity']:.0%}",
+                "alerta": "🔴 DRIFT" if degraded else "🟢 OK",
+                "variáveis degradadas": ", ".join(f"`{c}`" for c in degraded) or "—",
+                "psi_score": round(month["psi"]["score"], 4),
+            }
+        )
+    return rows
 
 
 def importance_rank() -> dict[str, int]:
@@ -71,55 +61,95 @@ def importance_rank() -> dict[str, int]:
     return {row["feature"]: pos for pos, row in enumerate(metadata["feature_importance"], 1)}
 
 
-def build_panel(reference: pd.DataFrame, production: pd.DataFrame) -> pd.DataFrame:
-    ref_ds, prod_ds = to_dataset(reference), to_dataset(production)
-    psi_evidently = evidently_values(run_drift_report(ref_ds, prod_ds, "psi"))
-    ks_p_values = evidently_values(run_drift_report(ref_ds, prod_ds, "ks"))
-    ranks = importance_rank()
-    rows = []
-    for column in MONITORED_COLUMNS:
-        psi = psi_quantile(reference[column], production[column])
-        rows.append(
-            {
-                "coluna": column,
-                "importância": ranks.get(column, "saída do modelo"),
-                "psi_evidently": round(psi_evidently[column], 4),
-                "psi_quantis": round(psi, 4),
-                "ks_p_valor": f"{ks_p_values[column]:.2g}",
-                "drift": severity(psi, ks_p_values[column]),
-            }
-        )
-    return pd.DataFrame(rows).sort_values("psi_quantis", ascending=False)
-
-
-def build_report(panel: pd.DataFrame) -> str:
-    degraded = panel.loc[panel["drift"].isin(DEGRADED_LEVELS), "coluna"].tolist()
-    return "\n".join(
-        [
-            "# Painel de Drift — Referência x Produção",
-            "",
-            "> Gerado por `src/drift/summary.py` · detalhes em `drift_psi.html` e `drift_ks.html`.",
-            "",
-            f"**Colunas com drift ({len(degraded)}):** " + ", ".join(f"`{c}`" for c in degraded),
-            "",
-            df_to_md(panel),
-            "",
-            (
-                f"- **Veredito:** `ks_p_valor` >= {KS_ALPHA} é estável. Senão, pelo "
-                f"`psi_quantis`: < {PSI_MODERATE} leve · até {PSI_SIGNIFICANT} MODERADO · "
-                "acima SIGNIFICATIVO."
-            ),
-            "- **psi_evidently** usa faixas de largura igual e subestima variáveis de cauda",
-            "  longa (`monthly_income`): quase todos os clientes caem na primeira faixa.",
-            "",
-        ]
+def detail_panel(month: dict) -> pd.DataFrame:
+    """Painel por coluna de um mês: importância, PSI por quantis, p-valor do KS, veredito."""
+    ranks, levels = importance_rank(), verdicts(month)
+    panel = pd.DataFrame(
+        {
+            "coluna": MONITORED_COLUMNS,
+            "importância": [ranks.get(col, "saída do modelo") for col in MONITORED_COLUMNS],
+            "psi_quantis": [round(month["psi"][col], 4) for col in MONITORED_COLUMNS],
+            "ks_p_valor": [f"{month['ks'][col]:.2g}" for col in MONITORED_COLUMNS],
+            "drift": [levels[col] for col in MONITORED_COLUMNS],
+        }
     )
+    return panel.sort_values("psi_quantis", ascending=False)
+
+
+def default_by_debt_band(reference: pd.DataFrame, production: pd.DataFrame) -> pd.DataFrame:
+    """Inadimplência por faixa de debt_ratio (quartis da Referência): evidência de concept drift."""
+    edges = reference["debt_ratio"].quantile([0, 0.25, 0.5, 0.75, 1]).to_numpy()
+    edges[0], edges[-1] = -float("inf"), float("inf")
+    labels = ["Q1 (menos endividados)", "Q2", "Q3", "Q4 (mais endividados)"]
+    bases = {"Referência": reference, **{
+        f"Mês {m}": production[production[MONTH_COLUMN] == m] for m in (1, N_MONTHS)
+    }}
+    table = pd.DataFrame(
+        {
+            name: df.groupby(pd.cut(df["debt_ratio"], edges, labels=labels), observed=False)[
+                TARGET
+            ].mean()
+            for name, df in bases.items()
+        }
+    )
+    return (table * 100).round(2).rename_axis("faixa de debt_ratio").reset_index()
+
+
+def _legend_lines() -> list[str]:
+    verdict = (
+        f"- **Veredito:** `ks_p_valor` >= {KS_ALPHA} é estável. Senão, pelo `psi_quantis`: "
+        f"< {PSI_MODERATE} leve · até {PSI_SIGNIFICANT} MODERADO · acima SIGNIFICATIVO."
+    )
+    evidently = (
+        "- **PSI por quantis** é registrado como teste do Evidently: os HTMLs "
+        "`drift_M*_psi.html` mostram exatamente estes valores."
+    )
+    return [verdict, evidently]
+
+
+def _evolution_section(months: list[dict]) -> list[str]:
+    false_alarm = "ALARME ⚠️" if degraded_columns(months[0]) else "nenhuma variável com drift ✅"
+    return [
+        "## Evolução mensal",
+        "",
+        md_table(evolution_table(months)),
+        "",
+        f"**Controle de alarme falso (mês 1, sem drift):** {false_alarm}",
+    ]
+
+
+def _detail_section(month: dict) -> list[str]:
+    return [f"## Detalhe do mês {month['month']}", "", df_to_md(detail_panel(month)), ""]
+
+
+def _concept_section(concept: pd.DataFrame) -> list[str]:
+    return [
+        "## Evidência de concept drift — inadimplência (%) por faixa de endividamento",
+        "",
+        df_to_md(concept),
+        "",
+        "Mesma faixa de `debt_ratio`, inadimplência maior: a relação entre as variáveis",
+        "e o alvo mudou — o modelo, treinado na Referência, subestima esse risco.",
+    ]
+
+
+def build_report(months: list[dict], concept: pd.DataFrame) -> str:
+    sections = [
+        ["# Painel de Drift — Referência x Produção (6 meses)"],
+        ["> Gerado por `src/drift/summary.py` a partir de `drift_metrics.json`."],
+        _evolution_section(months),
+        [*_detail_section(months[-1]), *_legend_lines()],
+        _concept_section(concept),
+    ]
+    return "\n\n".join("\n".join(section) for section in sections) + "\n"
 
 
 def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
-    panel = build_panel(pd.read_csv(REFERENCE_SCORED_FILE), pd.read_csv(PRODUCTION_SCORED_FILE))
-    report = build_report(panel)
+    concept = default_by_debt_band(
+        pd.read_csv(REFERENCE_SCORED_FILE), pd.read_csv(PRODUCTION_SCORED_FILE)
+    )
+    report = build_report(load_monthly_metrics(), concept)
     SUMMARY_FILE.write_text(report, encoding="utf-8")
     print(report)
     logger.info("Painel salvo em %s", SUMMARY_FILE)
