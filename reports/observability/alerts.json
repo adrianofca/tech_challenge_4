@@ -1,0 +1,98 @@
+[
+  {
+    "regra": "DQ-03",
+    "severidade": "ALERTA",
+    "categoria": "dados",
+    "mes": 2,
+    "lote": "production_M2",
+    "mensagem": "Aviso W3 (uso de rotativo acima do limite) em 12.6% do lote — sinal precoce"
+  },
+  {
+    "regra": "DQ-03",
+    "severidade": "ALERTA",
+    "categoria": "dados",
+    "mes": 3,
+    "lote": "production_M3",
+    "mensagem": "Aviso W3 (uso de rotativo acima do limite) em 16.9% do lote — sinal precoce"
+  },
+  {
+    "regra": "DQ-03",
+    "severidade": "ALERTA",
+    "categoria": "dados",
+    "mes": 4,
+    "lote": "production_M4",
+    "mensagem": "Aviso W3 (uso de rotativo acima do limite) em 18.5% do lote — sinal precoce"
+  },
+  {
+    "regra": "PERF-03",
+    "severidade": "ALERTA",
+    "categoria": "desempenho",
+    "mes": 4,
+    "lote": null,
+    "mensagem": "Inadimplência da carteira aprovada subiu de 2.55% para 4.02%"
+  },
+  {
+    "regra": "DQ-03",
+    "severidade": "ALERTA",
+    "categoria": "dados",
+    "mes": 5,
+    "lote": "production_M5",
+    "mensagem": "Aviso W3 (uso de rotativo acima do limite) em 20.7% do lote — sinal precoce"
+  },
+  {
+    "regra": "PERF-01",
+    "severidade": "ALERTA",
+    "categoria": "desempenho",
+    "mes": 5,
+    "lote": null,
+    "mensagem": "AUC caiu 0.059 em relação ao controle (0.845 → 0.786)"
+  },
+  {
+    "regra": "PERF-03",
+    "severidade": "ALERTA",
+    "categoria": "desempenho",
+    "mes": 5,
+    "lote": null,
+    "mensagem": "Inadimplência da carteira aprovada subiu de 2.47% para 4.53%"
+  },
+  {
+    "regra": "DRIFT-01",
+    "severidade": "ALERTA",
+    "categoria": "drift",
+    "mes": 5,
+    "lote": null,
+    "mensagem": "Drift moderado nas variáveis: monthly_income, revolving_utilization"
+  },
+  {
+    "regra": "DQ-03",
+    "severidade": "ALERTA",
+    "categoria": "dados",
+    "mes": 6,
+    "lote": "production_M6",
+    "mensagem": "Aviso W3 (uso de rotativo acima do limite) em 22.8% do lote — sinal precoce"
+  },
+  {
+    "regra": "PERF-01",
+    "severidade": "ALERTA",
+    "categoria": "desempenho",
+    "mes": 6,
+    "lote": null,
+    "mensagem": "AUC caiu 0.080 em relação ao controle (0.862 → 0.782)"
+  },
+  {
+    "regra": "PERF-03",
+    "severidade": "ALERTA",
+    "categoria": "desempenho",
+    "mes": 6,
+    "lote": null,
+    "mensagem": "Inadimplência da carteira aprovada subiu de 2.02% para 4.57%"
+  },
+  {
+    "regra": "DRIFT-01",
+    "severidade": "ALERTA",
+    "categoria": "drift",
+    "mes": 6,
+    "lote": null,
+    "mensagem": "Drift moderado nas variáveis: monthly_income, revolving_utilization"
+  }
+]

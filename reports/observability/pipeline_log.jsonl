@@ -1,0 +1,17 @@
+{"etapa": 1, "evento": "ingestao_lote", "ts": "2026-11-29T14:48:15.793566+00:00", "lote": "reference_curation", "tipo": "curadoria", "status": "APPROVED_WITH_QUARANTINE", "registros": 105000, "quarentena": 22483, "motivo": "22483 registro(s) em quarentena (21.41%)"}
+{"etapa": 1, "evento": "ingestao_lote", "ts": "2026-11-29T14:48:16.167830+00:00", "lote": "production_curation", "tipo": "curadoria", "status": "APPROVED_WITH_QUARANTINE", "registros": 45000, "quarentena": 9748, "motivo": "9748 registro(s) em quarentena (21.66%)"}
+{"etapa": 1, "evento": "ingestao_lote", "ts": "2026-11-29T14:50:01.536092+00:00", "lote": "demo_A_erros_injetados", "tipo": "demo", "status": "APPROVED_WITH_QUARANTINE", "registros": 1000, "quarentena": 8, "motivo": "8 registro(s) em quarentena (0.80%)"}
+{"etapa": 1, "evento": "ingestao_lote", "ts": "2026-11-29T14:50:01.555109+00:00", "lote": "demo_B_lote_legado", "tipo": "demo", "status": "BLOCKED", "registros": 1000, "quarentena": 198, "motivo": "B2: 19.8% de registros inválidos (> 5%)"}
+{"etapa": 1, "evento": "ingestao_lote", "ts": "2026-11-29T14:50:01.561617+00:00", "lote": "demo_C_quebra_schema", "tipo": "demo", "status": "BLOCKED", "registros": 1000, "quarentena": 1000, "motivo": "Falha estrutural (R1): monthly_income"}
+{"etapa": 1, "evento": "ingestao_lote", "ts": "2026-12-06T14:02:38.647200+00:00", "lote": "production_M1", "tipo": "producao", "status": "APPROVED", "registros": 5876, "quarentena": 0, "motivo": "Todos os registros válidos"}
+{"etapa": 1, "evento": "ingestao_lote", "ts": "2026-12-06T14:02:38.664708+00:00", "lote": "production_M2", "tipo": "producao", "status": "APPROVED_WITH_QUARANTINE", "registros": 5876, "quarentena": 2, "motivo": "2 registro(s) em quarentena (0.03%)"}
+{"etapa": 1, "evento": "ingestao_lote", "ts": "2026-12-06T14:02:38.679710+00:00", "lote": "production_M3", "tipo": "producao", "status": "APPROVED_WITH_QUARANTINE", "registros": 5875, "quarentena": 2, "motivo": "2 registro(s) em quarentena (0.03%)"}
+{"etapa": 1, "evento": "ingestao_lote", "ts": "2026-12-06T14:02:38.694744+00:00", "lote": "production_M4", "tipo": "producao", "status": "APPROVED_WITH_QUARANTINE", "registros": 5875, "quarentena": 1, "motivo": "1 registro(s) em quarentena (0.02%)"}
+{"etapa": 1, "evento": "ingestao_lote", "ts": "2026-12-06T14:02:38.709744+00:00", "lote": "production_M5", "tipo": "producao", "status": "APPROVED_WITH_QUARANTINE", "registros": 5875, "quarentena": 2, "motivo": "2 registro(s) em quarentena (0.03%)"}
+{"etapa": 1, "evento": "ingestao_lote", "ts": "2026-12-06T14:02:38.724744+00:00", "lote": "production_M6", "tipo": "producao", "status": "APPROVED_WITH_QUARANTINE", "registros": 5875, "quarentena": 1, "motivo": "1 registro(s) em quarentena (0.02%)"}
+{"etapa": 2, "evento": "teste_drift_mensal", "mes": 1, "intensidade": 0.0, "variaveis_com_drift": []}
+{"etapa": 2, "evento": "teste_drift_mensal", "mes": 2, "intensidade": 0.2, "variaveis_com_drift": []}
+{"etapa": 2, "evento": "teste_drift_mensal", "mes": 3, "intensidade": 0.4, "variaveis_com_drift": []}
+{"etapa": 2, "evento": "teste_drift_mensal", "mes": 4, "intensidade": 0.6, "variaveis_com_drift": []}
+{"etapa": 2, "evento": "teste_drift_mensal", "mes": 5, "intensidade": 0.8, "variaveis_com_drift": ["monthly_income", "revolving_utilization"]}
+{"etapa": 2, "evento": "teste_drift_mensal", "mes": 6, "intensidade": 1.0, "variaveis_com_drift": ["monthly_income", "revolving_utilization"]}
