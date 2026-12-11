@@ -4,6 +4,13 @@ Camada de sustentação e confiabilidade para um modelo de *Credit Scoring* em p
 
 > 🚧 Em desenvolvimento — documentação completa será consolidada ao final do projeto.
 
+## Observabilidade (Etapa 3)
+
+- Painel: [`reports/observability/dashboard.html`](reports/observability/dashboard.html) (autocontido, abre offline)
+- Logs centralizados: `reports/observability/pipeline_log.jsonl` (ingestão da Etapa 1 e drift da Etapa 2)
+- Alertas: `reports/observability/alerts.json` · Saúde: `reports/observability/saude_pipeline.md`
+- Métricas, limiares e runbook: [`docs/metricas_observabilidade.md`](docs/metricas_observabilidade.md)
+
 ## Como executar
 
 ### Pré-requisitos
@@ -29,6 +36,10 @@ uv run python -m src.drift.simulate        # 6 lotes mensais com data + concept 
 uv run python -m src.drift.predictions     # controle x drift por mês -> reports/drift/predictions.md
 uv run python -m src.drift.report          # Evidently (PSI quantis, KS) -> drift_metrics.json + HTMLs
 uv run python -m src.drift.summary         # painel mensal e concept drift -> drift_summary.md
+
+# Etapa 3 — Observabilidade (lê os artefatos das Etapas 1 e 2)
+uv run python -m src.monitoring.run          # painel, alertas, logs e saúde -> reports/observability/
+uv run python -m src.monitoring.run --mlflow # também registra no MLflow (se instalado)
 
 # Testes
 uv run pytest
