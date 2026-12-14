@@ -4,13 +4,18 @@
 - Controle (production_control): os MESMOS clientes de cada mês, sem drift.
 - Produção (production_drifted): os lotes mensais com data drift e concept drift.
 
-Comparar controle x drift no mesmo mês isola o efeito do drift.
+Comparar controle x drift no mesmo mês isola o efeito do drift (análise da Etapa 2).
 Métrica de negócio central: inadimplência da CARTEIRA APROVADA (o prejuízo real).
+
+Saídas:
+- reports/drift/predictions.md            tabela legível (controle → drift)
+- reports/drift/predictions_metrics.json  métricas numéricas por mês (lidas pela Etapa 3)
 
 Uso:
     uv run python -m src.drift.predictions
 """
 
+import json
 import logging
 from typing import TypedDict
 
@@ -28,71 +33,79 @@ from src.config import (
     TARGET,
 )
 from src.drift.simulate import MONTH_COLUMN, month_intensity
-from src.model.metrics import credit_metrics
+from src.model.metrics import CreditMetrics, credit_metrics
 from src.model.predict import load_model, predict
 from src.reporting.markdown import md_table
 
 logger = logging.getLogger(__name__)
 
 REPORT_FILE = REPORTS_DIR / "drift" / "predictions.md"
+METRICS_FILE = REPORTS_DIR / "drift" / "predictions_metrics.json"
 
 
-class MonthComparison(TypedDict):
-    mês: int
-    intensidade: str
-    registros: int
-    aprovação: str
-    inadimplência_real: str
-    inadimplência_aprovados: str
-    auc: str
-    ks: str
-    bons_negados: int
-    maus_aprovados: int
+class MonthPerformance(TypedDict):
+    """Desempenho de um mês: controle (sem drift) e produção com drift, mesmos clientes."""
+
+    month: int
+    intensity: float
+    n_rows: int
+    control: CreditMetrics
+    drifted: CreditMetrics
+    good_denied: int
+    bad_approved: int
 
 
-def approved_default_rate(scored: pd.DataFrame) -> float:
-    """Inadimplência entre os clientes APROVADOS pelo modelo (prejuízo da carteira)."""
-    approved = scored[scored["prediction"] == 0]
-    return float(approved[TARGET].mean()) if len(approved) else 0.0
-
-
-def _pair(before: float, after: float, fmt: str = ".2%") -> str:
-    return f"{before:{fmt}} → {after:{fmt}}"
+def _metrics(scored: pd.DataFrame, threshold: float) -> CreditMetrics:
+    return credit_metrics(scored[TARGET], scored["score"].to_numpy(), threshold)
 
 
 def compare_month(
     month: int, control: pd.DataFrame, drifted: pd.DataFrame, threshold: float
-) -> MonthComparison:
+) -> MonthPerformance:
     """Controle → drift para os mesmos clientes de um mês."""
-    before = credit_metrics(control[TARGET], control["score"].to_numpy(), threshold)
-    after = credit_metrics(drifted[TARGET], drifted["score"].to_numpy(), threshold)
     good, bad = drifted[TARGET] == 0, drifted[TARGET] == 1
-    return MonthComparison(
-        mês=month,
-        intensidade=f"{month_intensity(month):.0%}",
-        registros=len(drifted),
-        aprovação=_pair(before["approval_rate"], after["approval_rate"]),
-        inadimplência_real=_pair(before["default_rate"], after["default_rate"]),
-        inadimplência_aprovados=_pair(
-            approved_default_rate(control), approved_default_rate(drifted)
-        ),
-        auc=_pair(before["auc"], after["auc"], ".3f"),
-        ks=_pair(before["ks"], after["ks"], ".3f"),
-        bons_negados=int((good & (drifted["prediction"] == 1)).sum()),
-        maus_aprovados=int((bad & (drifted["prediction"] == 0)).sum()),
+    return MonthPerformance(
+        month=month,
+        intensity=month_intensity(month),
+        n_rows=len(drifted),
+        control=_metrics(control, threshold),
+        drifted=_metrics(drifted, threshold),
+        good_denied=int((good & (drifted["prediction"] == 1)).sum()),
+        bad_approved=int((bad & (drifted["prediction"] == 0)).sum()),
     )
 
 
 def compare_all_months(
     control: pd.DataFrame, drifted: pd.DataFrame, threshold: float
-) -> list[MonthComparison]:
+) -> list[MonthPerformance]:
     return [
-        compare_month(month, control[control[MONTH_COLUMN] == month], batch, threshold)
+        compare_month(int(month), control[control[MONTH_COLUMN] == month], batch, threshold)
         for month, batch in drifted.groupby(MONTH_COLUMN)
     ]
 
 
-def build_report(rows: list[MonthComparison]) -> str:
+def _pair(performance: MonthPerformance, metric: str, fmt: str = ".2%") -> str:
+    before, after = performance["control"][metric], performance["drifted"][metric]
+    return f"{before:{fmt}} → {after:{fmt}}"
+
+
+def to_table_row(performance: MonthPerformance) -> dict[str, object]:
+    """Linha legível da tabela Markdown (rótulos em português)."""
+    return {
+        "mês": performance["month"],
+        "intensidade": f"{performance['intensity']:.0%}",
+        "registros": performance["n_rows"],
+        "aprovação": _pair(performance, "approval_rate"),
+        "inadimplência_real": _pair(performance, "default_rate"),
+        "inadimplência_aprovados": _pair(performance, "approved_default_rate"),
+        "auc": _pair(performance, "auc", ".3f"),
+        "ks": _pair(performance, "ks", ".3f"),
+        "bons_negados": performance["good_denied"],
+        "maus_aprovados": performance["bad_approved"],
+    }
+
+
+def build_report(months: list[MonthPerformance]) -> str:
     return "\n".join(
         [
             "# Predições — Controle → Produção com drift (mês a mês)",
@@ -102,7 +115,7 @@ def build_report(rows: list[MonthComparison]) -> str:
                 "mesmos clientes do mês."
             ),
             "",
-            md_table(rows),
+            md_table([to_table_row(month) for month in months]),
             "",
             "- **inadimplência_aprovados**: inadimplência da carteira aprovada — o prejuízo real.",
             "- **bons_negados / maus_aprovados**: decisões erradas do modelo com drift.",
@@ -126,15 +139,22 @@ def score_all(model: XGBClassifier, metadata: dict) -> dict[str, pd.DataFrame]:
     return scored
 
 
+def save_outputs(months: list[MonthPerformance]) -> None:
+    REPORT_FILE.parent.mkdir(parents=True, exist_ok=True)
+    REPORT_FILE.write_text(build_report(months), encoding="utf-8")
+    METRICS_FILE.write_text(json.dumps({"months": months}, indent=2), encoding="utf-8")
+
+
 def main() -> None:
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s")
     model, metadata = load_model()
     scored = score_all(model, metadata)
-    rows = compare_all_months(scored["control"], scored["drifted"], metadata["decision_threshold"])
-    REPORT_FILE.parent.mkdir(parents=True, exist_ok=True)
-    REPORT_FILE.write_text(build_report(rows), encoding="utf-8")
-    print(md_table(rows))
-    logger.info("Relatório salvo em %s", REPORT_FILE)
+    months = compare_all_months(
+        scored["control"], scored["drifted"], metadata["decision_threshold"]
+    )
+    save_outputs(months)
+    print(md_table([to_table_row(month) for month in months]))
+    logger.info("Relatórios salvos em %s e %s", REPORT_FILE, METRICS_FILE)
 
 
 if __name__ == "__main__":

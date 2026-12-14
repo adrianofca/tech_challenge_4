@@ -1,0 +1,190 @@
+{
+  "months": [
+    {
+      "month": 1,
+      "intensity": 0.0,
+      "n_rows": 5876,
+      "control": {
+        "auc": 0.8493,
+        "gini": 0.6987,
+        "ks": 0.5555,
+        "brier": 0.1411,
+        "precision": 0.201,
+        "recall": 0.7572,
+        "f1": 0.3176,
+        "approval_rate": 0.7544,
+        "default_rate": 0.0652,
+        "approved_default_rate": 0.021
+      },
+      "drifted": {
+        "auc": 0.8493,
+        "gini": 0.6987,
+        "ks": 0.5555,
+        "brier": 0.1411,
+        "precision": 0.201,
+        "recall": 0.7572,
+        "f1": 0.3176,
+        "approval_rate": 0.7544,
+        "default_rate": 0.0652,
+        "approved_default_rate": 0.021
+      },
+      "good_denied": 1153,
+      "bad_approved": 93
+    },
+    {
+      "month": 2,
+      "intensity": 0.2,
+      "n_rows": 5874,
+      "control": {
+        "auc": 0.8756,
+        "gini": 0.7511,
+        "ks": 0.6147,
+        "brier": 0.1345,
+        "precision": 0.2292,
+        "recall": 0.7882,
+        "f1": 0.3552,
+        "approval_rate": 0.7623,
+        "default_rate": 0.0691,
+        "approved_default_rate": 0.0192
+      },
+      "drifted": {
+        "auc": 0.849,
+        "gini": 0.6979,
+        "ks": 0.5545,
+        "brier": 0.1546,
+        "precision": 0.2141,
+        "recall": 0.7882,
+        "f1": 0.3367,
+        "approval_rate": 0.7249,
+        "default_rate": 0.0747,
+        "approved_default_rate": 0.0218
+      },
+      "good_denied": 1270,
+      "bad_approved": 93
+    },
+    {
+      "month": 3,
+      "intensity": 0.4,
+      "n_rows": 5873,
+      "control": {
+        "auc": 0.863,
+        "gini": 0.7259,
+        "ks": 0.5751,
+        "brier": 0.1435,
+        "precision": 0.2111,
+        "recall": 0.78,
+        "f1": 0.3323,
+        "approval_rate": 0.7483,
+        "default_rate": 0.0681,
+        "approved_default_rate": 0.02
+      },
+      "drifted": {
+        "auc": 0.8244,
+        "gini": 0.6488,
+        "ks": 0.5115,
+        "brier": 0.1748,
+        "precision": 0.1985,
+        "recall": 0.7591,
+        "f1": 0.3148,
+        "approval_rate": 0.6947,
+        "default_rate": 0.0799,
+        "approved_default_rate": 0.0277
+      },
+      "good_denied": 1437,
+      "bad_approved": 113
+    },
+    {
+      "month": 4,
+      "intensity": 0.6,
+      "n_rows": 5874,
+      "control": {
+        "auc": 0.8335,
+        "gini": 0.667,
+        "ks": 0.5206,
+        "brier": 0.1421,
+        "precision": 0.2103,
+        "recall": 0.7226,
+        "f1": 0.3258,
+        "approval_rate": 0.7596,
+        "default_rate": 0.07,
+        "approved_default_rate": 0.0255
+      },
+      "drifted": {
+        "auc": 0.7935,
+        "gini": 0.5871,
+        "ks": 0.4388,
+        "brier": 0.1788,
+        "precision": 0.2131,
+        "recall": 0.7042,
+        "f1": 0.3272,
+        "approval_rate": 0.69,
+        "default_rate": 0.0938,
+        "approved_default_rate": 0.0402
+      },
+      "good_denied": 1433,
+      "bad_approved": 163
+    },
+    {
+      "month": 5,
+      "intensity": 0.8,
+      "n_rows": 5873,
+      "control": {
+        "auc": 0.8449,
+        "gini": 0.6899,
+        "ks": 0.5482,
+        "brier": 0.1405,
+        "precision": 0.2185,
+        "recall": 0.7393,
+        "f1": 0.3373,
+        "approval_rate": 0.7569,
+        "default_rate": 0.0719,
+        "approved_default_rate": 0.0247
+      },
+      "drifted": {
+        "auc": 0.7856,
+        "gini": 0.5712,
+        "ks": 0.4116,
+        "brier": 0.1879,
+        "precision": 0.2044,
+        "recall": 0.6938,
+        "f1": 0.3157,
+        "approval_rate": 0.6659,
+        "default_rate": 0.0984,
+        "approved_default_rate": 0.0453
+      },
+      "good_denied": 1561,
+      "bad_approved": 177
+    },
+    {
+      "month": 6,
+      "intensity": 1.0,
+      "n_rows": 5874,
+      "control": {
+        "auc": 0.862,
+        "gini": 0.7239,
+        "ks": 0.5766,
+        "brier": 0.1387,
+        "precision": 0.2165,
+        "recall": 0.7744,
+        "f1": 0.3384,
+        "approval_rate": 0.7571,
+        "default_rate": 0.0679,
+        "approved_default_rate": 0.0202
+      },
+      "drifted": {
+        "auc": 0.7823,
+        "gini": 0.5647,
+        "ks": 0.4138,
+        "brier": 0.1928,
+        "precision": 0.2049,
+        "recall": 0.6985,
+        "f1": 0.3168,
+        "approval_rate": 0.6593,
+        "default_rate": 0.0999,
+        "approved_default_rate": 0.0457
+      },
+      "good_denied": 1591,
+      "bad_approved": 177
+    }
+  ]
+}

@@ -7,7 +7,6 @@ import pytest
 from src.config import TARGET
 from src.contracts.schema import REVOLVING_MAX
 from src.contracts.validate import validate_batch
-from src.drift.predictions import approved_default_rate
 from src.drift.report import drift_values, run_drift_report, to_dataset
 from src.drift.simulate import (
     MONTH_COLUMN,
@@ -20,6 +19,7 @@ from src.drift.simulate import (
     stress_level,
 )
 from src.drift.stats import PSI_QUANTILE_METHOD, psi_quantile, severity
+from src.model.metrics import approved_default_rate
 
 N_ROWS = 1_200
 UNCHANGED_COLUMNS = ["age", "past_due_30_59", "past_due_90", "dependents", TARGET]
@@ -155,8 +155,12 @@ def test_first_month_matches_control(production_batch: pd.DataFrame) -> None:
 
 
 def test_approved_default_rate_counts_only_approved() -> None:
-    scored = pd.DataFrame({TARGET: [1, 0, 1, 1], "prediction": [0, 0, 1, 1]})
-    assert approved_default_rate(scored) == pytest.approx(0.5)
+    y_true, y_pred = np.array([1, 0, 1, 1]), np.array([0, 0, 1, 1])
+    assert approved_default_rate(y_true, y_pred) == pytest.approx(0.5)
+
+
+def test_approved_default_rate_without_approvals_is_zero() -> None:
+    assert approved_default_rate(np.array([1, 0]), np.array([1, 1])) == 0.0
 
 
 # --- PSI por quantis ---
