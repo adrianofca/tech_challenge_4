@@ -21,6 +21,7 @@
 | f1 | 0.3567 | 0.3402 |
 | approval_rate | 0.7534 | 0.7541 |
 | default_rate | 0.0697 | 0.0697 |
+| approved_default_rate | 0.0176 | 0.0212 |
 
 ## Importância das features
 

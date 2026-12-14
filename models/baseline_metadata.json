@@ -2,7 +2,7 @@
   "model_name": "credit_scoring_baseline",
   "model_version": "1.0.0",
   "algorithm": "XGBClassifier (xgboost 3.4.1)",
-  "trained_at": "2026-11-29T14:52:14.341013+00:00",
+  "trained_at": "2026-12-14T14:27:44.492458+00:00",
   "features": [
     "revolving_utilization",
     "age",
@@ -47,7 +47,8 @@
       "recall": 0.8096,
       "f1": 0.3567,
       "approval_rate": 0.7534,
-      "default_rate": 0.0697
+      "default_rate": 0.0697,
+      "approved_default_rate": 0.0176
     },
     "validation": {
       "auc": 0.8609,
@@ -58,7 +59,8 @@
       "recall": 0.7704,
       "f1": 0.3402,
       "approval_rate": 0.7541,
-      "default_rate": 0.0697
+      "default_rate": 0.0697,
+      "approved_default_rate": 0.0212
     }
   },
   "feature_importance": [

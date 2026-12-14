@@ -25,6 +25,13 @@ class CreditMetrics(TypedDict):
     f1: float
     approval_rate: float
     default_rate: float
+    approved_default_rate: float
+
+
+def approved_default_rate(y_true: ArrayLike, y_pred: np.ndarray) -> float:
+    """Inadimplência entre os clientes APROVADOS (prediction = 0): o prejuízo da carteira."""
+    approved = np.asarray(y_true)[np.asarray(y_pred) == 0]
+    return float(approved.mean()) if approved.size else 0.0
 
 
 def ks_statistic(y_true: ArrayLike, scores: np.ndarray) -> float:
@@ -53,4 +60,5 @@ def credit_metrics(y_true: ArrayLike, scores: np.ndarray, threshold: float) -> C
         f1=round(float(f1_score(y_true, y_pred, zero_division=0)), 4),
         approval_rate=round(float(1 - y_pred.mean()), 4),
         default_rate=round(float(np.mean(y_true)), 4),
+        approved_default_rate=round(approved_default_rate(y_true, y_pred), 4),
     )
