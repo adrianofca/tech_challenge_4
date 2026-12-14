@@ -1,98 +1,106 @@
 [
   {
-    "regra": "DQ-03",
-    "severidade": "ALERTA",
-    "categoria": "dados",
-    "mes": 2,
-    "lote": "production_M2",
-    "mensagem": "Aviso W3 (uso de rotativo acima do limite) em 12.6% do lote — sinal precoce"
+    "rule": "DQ-03",
+    "severity": "WARNING",
+    "category": "data",
+    "month": 2,
+    "batch_id": "production_M2",
+    "message": "Aviso W3 (rotativo acima de 100%) em 12.6% do lote — sinal precoce"
   },
   {
-    "regra": "DQ-03",
-    "severidade": "ALERTA",
-    "categoria": "dados",
-    "mes": 3,
-    "lote": "production_M3",
-    "mensagem": "Aviso W3 (uso de rotativo acima do limite) em 16.9% do lote — sinal precoce"
+    "rule": "DQ-03",
+    "severity": "WARNING",
+    "category": "data",
+    "month": 3,
+    "batch_id": "production_M3",
+    "message": "Aviso W3 (rotativo acima de 100%) em 16.9% do lote — sinal precoce"
   },
   {
-    "regra": "DQ-03",
-    "severidade": "ALERTA",
-    "categoria": "dados",
-    "mes": 4,
-    "lote": "production_M4",
-    "mensagem": "Aviso W3 (uso de rotativo acima do limite) em 18.5% do lote — sinal precoce"
+    "rule": "DQ-03",
+    "severity": "WARNING",
+    "category": "data",
+    "month": 4,
+    "batch_id": "production_M4",
+    "message": "Aviso W3 (rotativo acima de 100%) em 18.5% do lote — sinal precoce"
   },
   {
-    "regra": "PERF-03",
-    "severidade": "ALERTA",
-    "categoria": "desempenho",
-    "mes": 4,
-    "lote": null,
-    "mensagem": "Inadimplência da carteira aprovada subiu de 2.55% para 4.02%"
+    "rule": "PERF-01",
+    "severity": "WARNING",
+    "category": "performance",
+    "month": 4,
+    "batch_id": null,
+    "message": "AUC caiu 0.067 em relação à validação (0.861 → 0.793)"
   },
   {
-    "regra": "DQ-03",
-    "severidade": "ALERTA",
-    "categoria": "dados",
-    "mes": 5,
-    "lote": "production_M5",
-    "mensagem": "Aviso W3 (uso de rotativo acima do limite) em 20.7% do lote — sinal precoce"
+    "rule": "PERF-03",
+    "severity": "WARNING",
+    "category": "performance",
+    "month": 4,
+    "batch_id": null,
+    "message": "Inadimplência da carteira aprovada subiu 1.90 p.p. (2.12% → 4.02%)"
   },
   {
-    "regra": "PERF-01",
-    "severidade": "ALERTA",
-    "categoria": "desempenho",
-    "mes": 5,
-    "lote": null,
-    "mensagem": "AUC caiu 0.059 em relação ao controle (0.845 → 0.786)"
+    "rule": "DQ-03",
+    "severity": "WARNING",
+    "category": "data",
+    "month": 5,
+    "batch_id": "production_M5",
+    "message": "Aviso W3 (rotativo acima de 100%) em 20.7% do lote — sinal precoce"
   },
   {
-    "regra": "PERF-03",
-    "severidade": "ALERTA",
-    "categoria": "desempenho",
-    "mes": 5,
-    "lote": null,
-    "mensagem": "Inadimplência da carteira aprovada subiu de 2.47% para 4.53%"
+    "rule": "DRIFT-01",
+    "severity": "WARNING",
+    "category": "drift",
+    "month": 5,
+    "batch_id": null,
+    "message": "Drift moderado nas variáveis: revolving_utilization, monthly_income"
   },
   {
-    "regra": "DRIFT-01",
-    "severidade": "ALERTA",
-    "categoria": "drift",
-    "mes": 5,
-    "lote": null,
-    "mensagem": "Drift moderado nas variáveis: monthly_income, revolving_utilization"
+    "rule": "PERF-01",
+    "severity": "WARNING",
+    "category": "performance",
+    "month": 5,
+    "batch_id": null,
+    "message": "AUC caiu 0.075 em relação à validação (0.861 → 0.786)"
   },
   {
-    "regra": "DQ-03",
-    "severidade": "ALERTA",
-    "categoria": "dados",
-    "mes": 6,
-    "lote": "production_M6",
-    "mensagem": "Aviso W3 (uso de rotativo acima do limite) em 22.8% do lote — sinal precoce"
+    "rule": "PERF-04",
+    "severity": "CRITICAL",
+    "category": "performance",
+    "month": 5,
+    "batch_id": null,
+    "message": "Inadimplência da carteira aprovada subiu 2.41 p.p. (2.12% → 4.53%)"
   },
   {
-    "regra": "PERF-01",
-    "severidade": "ALERTA",
-    "categoria": "desempenho",
-    "mes": 6,
-    "lote": null,
-    "mensagem": "AUC caiu 0.080 em relação ao controle (0.862 → 0.782)"
+    "rule": "DQ-03",
+    "severity": "WARNING",
+    "category": "data",
+    "month": 6,
+    "batch_id": "production_M6",
+    "message": "Aviso W3 (rotativo acima de 100%) em 22.8% do lote — sinal precoce"
   },
   {
-    "regra": "PERF-03",
-    "severidade": "ALERTA",
-    "categoria": "desempenho",
-    "mes": 6,
-    "lote": null,
-    "mensagem": "Inadimplência da carteira aprovada subiu de 2.02% para 4.57%"
+    "rule": "DRIFT-01",
+    "severity": "WARNING",
+    "category": "drift",
+    "month": 6,
+    "batch_id": null,
+    "message": "Drift moderado nas variáveis: revolving_utilization, monthly_income"
   },
   {
-    "regra": "DRIFT-01",
-    "severidade": "ALERTA",
-    "categoria": "drift",
-    "mes": 6,
-    "lote": null,
-    "mensagem": "Drift moderado nas variáveis: monthly_income, revolving_utilization"
+    "rule": "PERF-01",
+    "severity": "WARNING",
+    "category": "performance",
+    "month": 6,
+    "batch_id": null,
+    "message": "AUC caiu 0.079 em relação à validação (0.861 → 0.782)"
+  },
+  {
+    "rule": "PERF-04",
+    "severity": "CRITICAL",
+    "category": "performance",
+    "month": 6,
+    "batch_id": null,
+    "message": "Inadimplência da carteira aprovada subiu 2.45 p.p. (2.12% → 4.57%)"
   }
 ]

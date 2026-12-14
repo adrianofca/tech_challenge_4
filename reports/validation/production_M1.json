@@ -2,7 +2,7 @@
   "batch_id": "production_M1",
   "contract_version": "1.0.0",
   "policy": "gate",
-  "validated_at": "2026-12-06T14:02:38.647200+00:00",
+  "validated_at": "2026-12-14T14:27:44.896050+00:00",
   "status": "APPROVED",
   "reason": "Todos os registros válidos",
   "n_rows": 5876,
