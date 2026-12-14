@@ -7,6 +7,8 @@ ROOT_DIR = Path(__file__).resolve().parents[1]
 DATA_RAW_DIR = ROOT_DIR / "data" / "raw"
 DATA_PROCESSED_DIR = ROOT_DIR / "data" / "processed"
 REPORTS_DIR = ROOT_DIR / "reports"
+OBSERVABILITY_DIR = REPORTS_DIR / "observability"
+RUN_LOG_NAME = "pipeline_runs.jsonl"
 
 RAW_TRAINING_FILE = DATA_RAW_DIR / "cs-training.csv"
 REFERENCE_FILE = DATA_PROCESSED_DIR / "reference.csv"

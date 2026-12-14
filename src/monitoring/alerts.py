@@ -1,185 +1,222 @@
 """Regras de alerta da observabilidade (Etapa 3).
 
-Três categorias, cada uma ligada a uma etapa do projeto:
+Quatro categorias:
 
-- dados (Etapa 1): lote bloqueado, quarentena acima do normal, aviso W3 crescendo;
-- drift (Etapa 2): variável com PSI moderado ou significativo e KS significativo;
-- desempenho (Etapa 2): queda de AUC e aumento da inadimplência aprovada (controle x drift).
+- operations: etapa do pipeline com falha ou lenta (log de execução);
+- data (Etapa 1): lote bloqueado, quarentena acima do normal, aviso W3 crescendo;
+- drift (Etapa 2): variável com veredito MODERADO ou SIGNIFICATIVO (src/drift/stats.py);
+- performance: queda de AUC e aumento da inadimplência aprovada em relação à
+  VALIDAÇÃO do modelo. Em produção não existe controle sem drift, então a linha de
+  base é a que o modelo tinha quando foi aprovado.
 
-Severidades: CRITICA (ação imediata) e ALERTA (investigar). Um alerta por regra e mês,
-listando as variáveis afetadas, para que o painel não vire ruído.
+Severidades: CRITICAL (ação imediata) e WARNING (investigar). Um alerta por regra e
+mês, listando as variáveis afetadas, para que o painel não vire ruído.
 """
 
+from statistics import median
 from typing import Literal, TypedDict
 
-from src.monitoring.collect import BatchEvent, PredictionRow, Snapshot
+from src.drift.predictions import MonthPerformance
+from src.drift.stats import severity
+from src.model.metrics import CreditMetrics
+from src.monitoring.collect import BatchEvent, DriftMonth, Snapshot
+from src.monitoring.labels import STEP_LABELS, label
+from src.monitoring.runlog import StepRecord
 from src.monitoring.thresholds import (
+    APPROVED_DEFAULT_INCREASE_CRITICAL,
     APPROVED_DEFAULT_INCREASE_WARN,
     AUC_DROP_CRITICAL,
     AUC_DROP_WARN,
-    KS_ALPHA,
-    PSI_MODERATE,
-    PSI_SIGNIFICANT,
     QUARANTINE_WARN_RATE,
+    SLOW_STEP_FACTOR,
+    SLOW_STEP_MIN_SECONDS,
     W3_SHARE_WARN,
 )
 
-MONITORED = ("monthly_income", "revolving_utilization", "debt_ratio", "score")
-Severity = Literal["CRITICA", "ALERTA"]
-Category = Literal["dados", "drift", "desempenho"]
+Severity = Literal["CRITICAL", "WARNING"]
+Category = Literal["operations", "data", "drift", "performance"]
+CATEGORY_ORDER: tuple[Category, ...] = ("operations", "data", "drift", "performance")
 
 
 class Alert(TypedDict):
-    regra: str
-    severidade: Severity
-    categoria: Category
-    mes: int | None
-    lote: str | None
-    mensagem: str
+    rule: str
+    severity: Severity
+    category: Category
+    month: int | None
+    batch_id: str | None
+    message: str
 
 
-def drift_level(psi: float, ks_p_value: float) -> str:
-    """Mesmo veredito do painel da Etapa 2: KS diz se mudou; PSI diz quanto."""
-    if ks_p_value >= KS_ALPHA:
-        return "estável"
-    if psi < PSI_MODERATE:
-        return "leve"
-    return "SIGNIFICATIVO" if psi >= PSI_SIGNIFICANT else "MODERADO"
-
-
-def _alert(
-    regra: str,
-    severidade: Severity,
-    categoria: Category,
-    mensagem: str,
-    mes: int | None = None,
-    lote: str | None = None,
+def make_alert(
+    rule: str,
+    level: Severity,
+    category: Category,
+    message: str,
+    month: int | None = None,
+    batch_id: str | None = None,
 ) -> Alert:
     return Alert(
-        regra=regra,
-        severidade=severidade,
-        categoria=categoria,
-        mes=mes,
-        lote=lote,
-        mensagem=mensagem,
+        rule=rule,
+        severity=level,
+        category=category,
+        month=month,
+        batch_id=batch_id,
+        message=message,
     )
+
+
+def grade(value: float, warn: float, critical: float) -> Severity | None:
+    """Severidade de um desvio: None abaixo do limiar de alerta."""
+    if value >= critical:
+        return "CRITICAL"
+    return "WARNING" if value >= warn else None
+
+
+# --- Dados (Etapa 1) ---
 
 
 def batch_alerts(event: BatchEvent) -> list[Alert]:
     """Alertas de qualidade de dados de um lote de produção (cenários demo não contam)."""
-    if event["tipo"] != "producao":
+    if event["kind"] != "production":
         return []
+    month, batch_id = event["month"], event["batch_id"]
     alerts = []
     if event["status"] == "BLOCKED":
-        alerts.append(_blocked_alert(event))
-    if event["taxa_quarentena"] > QUARANTINE_WARN_RATE:
-        alerts.append(_quarantine_alert(event))
-    w3_share = event["avisos"].get("W3", 0) / event["registros"]
+        message = f"Lote bloqueado pelo contrato: {event['reason']}"
+        alerts.append(make_alert("DQ-01", "CRITICAL", "data", message, month, batch_id))
+    if event["failure_rate"] > QUARANTINE_WARN_RATE:
+        message = f"Quarentena de {event['failure_rate']:.2%} acima de {QUARANTINE_WARN_RATE:.1%}"
+        alerts.append(make_alert("DQ-02", "WARNING", "data", message, month, batch_id))
+    w3_share = event["warnings"].get("W3", 0) / event["n_rows"]
     if w3_share >= W3_SHARE_WARN:
-        alerts.append(_w3_alert(event, w3_share))
+        message = f"Aviso W3 (rotativo acima de 100%) em {w3_share:.1%} do lote — sinal precoce"
+        alerts.append(make_alert("DQ-03", "WARNING", "data", message, month, batch_id))
     return alerts
 
 
-def _blocked_alert(event: BatchEvent) -> Alert:
-    return _alert(
-        "DQ-01",
-        "CRITICA",
-        "dados",
-        f"Lote bloqueado pelo contrato: {event['motivo']}",
-        mes=event["mes"],
-        lote=event["lote"],
-    )
+# --- Drift (Etapa 2) ---
 
 
-def _quarantine_alert(event: BatchEvent) -> Alert:
-    rate = event["taxa_quarentena"]
-    return _alert(
-        "DQ-02",
-        "ALERTA",
-        "dados",
-        f"Quarentena de {rate:.2%} acima de {QUARANTINE_WARN_RATE:.1%}",
-        mes=event["mes"],
-        lote=event["lote"],
-    )
-
-
-def _w3_alert(event: BatchEvent, share: float) -> Alert:
-    return _alert(
-        "DQ-03",
-        "ALERTA",
-        "dados",
-        f"Aviso W3 (uso de rotativo acima do limite) em {share:.1%} do lote — sinal precoce",
-        mes=event["mes"],
-        lote=event["lote"],
-    )
-
-
-def drift_alerts(month: dict) -> list[Alert]:
-    """Alertas de drift de um mês, agrupados por severidade."""
-    levels = {col: drift_level(month["psi"][col], month["ks"][col]) for col in MONITORED}
-    moderate = [col for col, level in levels.items() if level == "MODERADO"]
-    significant = [col for col, level in levels.items() if level == "SIGNIFICATIVO"]
+def drift_alerts(month: DriftMonth) -> list[Alert]:
+    """Alertas de drift de um mês, para TODAS as variáveis monitoradas, por severidade."""
+    levels = {col: severity(psi, month["ks"][col]) for col, psi in month["psi"].items()}
+    rules = (("MODERADO", "DRIFT-01", "WARNING"), ("SIGNIFICATIVO", "DRIFT-02", "CRITICAL"))
     alerts = []
-    if moderate:
-        alerts.append(_drift_alert(month, "DRIFT-01", "ALERTA", "moderado", moderate))
-    if significant:
-        alerts.append(_drift_alert(month, "DRIFT-02", "CRITICA", "significativo", significant))
+    for verdict, rule, level in rules:
+        columns = [col for col, col_level in levels.items() if col_level == verdict]
+        if columns:
+            message = f"Drift {verdict.lower()} nas variáveis: {', '.join(columns)}"
+            alerts.append(make_alert(rule, level, "drift", message, month["month"]))
     return alerts
 
 
-def _drift_alert(
-    month: dict, regra: str, severidade: Severity, nivel: str, columns: list[str]
-) -> Alert:
-    return _alert(
-        regra,
-        severidade,
-        "drift",
-        f"Drift {nivel} nas variáveis: {', '.join(columns)}",
-        mes=month["month"],
+# --- Desempenho (comparado à validação do modelo) ---
+
+
+def _auc_alert(month: int, baseline: CreditMetrics, current: CreditMetrics) -> Alert | None:
+    drop = baseline["auc"] - current["auc"]
+    level = grade(drop, AUC_DROP_WARN, AUC_DROP_CRITICAL)
+    if level is None:
+        return None
+    rule = "PERF-02" if level == "CRITICAL" else "PERF-01"
+    message = (
+        f"AUC caiu {drop:.3f} em relação à validação ({baseline['auc']:.3f} → {current['auc']:.3f})"
     )
+    return make_alert(rule, level, "performance", message, month)
 
 
-def performance_alerts(row: PredictionRow) -> list[Alert]:
-    """Queda de desempenho do modelo com drift, comparada ao controle do mesmo mês."""
+def _approved_default_alert(
+    month: int, baseline: CreditMetrics, current: CreditMetrics
+) -> Alert | None:
+    before, after = baseline["approved_default_rate"], current["approved_default_rate"]
+    level = grade(
+        after - before, APPROVED_DEFAULT_INCREASE_WARN, APPROVED_DEFAULT_INCREASE_CRITICAL
+    )
+    if level is None:
+        return None
+    rule = "PERF-04" if level == "CRITICAL" else "PERF-03"
+    message = (
+        f"Inadimplência da carteira aprovada subiu {(after - before) * 100:.2f} p.p. "
+        f"({before:.2%} → {after:.2%})"
+    )
+    return make_alert(rule, level, "performance", message, month)
+
+
+def performance_alerts(performance: MonthPerformance, baseline: CreditMetrics) -> list[Alert]:
+    """Queda de AUC e aumento da inadimplência aprovada em relação à validação."""
+    month, current = performance["month"], performance["drifted"]
+    candidates = (
+        _auc_alert(month, baseline, current),
+        _approved_default_alert(month, baseline, current),
+    )
+    return [alert for alert in candidates if alert]
+
+
+# --- Operação (log de execução do pipeline) ---
+
+
+def latest_run(runs: list[StepRecord]) -> list[StepRecord]:
+    """Registros da execução mais recente do pipeline."""
+    if not runs:
+        return []
+    run_id = runs[-1]["run_id"]
+    return [record for record in runs if record["run_id"] == run_id]
+
+
+def _typical_duration(runs: list[StepRecord], step: str, run_id: str) -> float | None:
+    """Mediana da duração da etapa nas execuções anteriores bem-sucedidas."""
+    history = [
+        record["duration_s"]
+        for record in runs
+        if record["step"] == step and record["run_id"] != run_id and record["status"] == "success"
+    ]
+    return median(history) if history else None
+
+
+def _slow_step_alert(record: StepRecord, typical: float | None) -> Alert | None:
+    if typical is None or record["duration_s"] < SLOW_STEP_MIN_SECONDS:
+        return None
+    if record["duration_s"] < SLOW_STEP_FACTOR * typical:
+        return None
+    message = (
+        f"Etapa '{label(STEP_LABELS, record['step'])}' levou {record['duration_s']:.1f} s "
+        f"(mediana anterior {typical:.1f} s)"
+    )
+    return make_alert("OPS-02", "WARNING", "operations", message)
+
+
+def _failed_step_alert(record: StepRecord) -> Alert:
+    message = (
+        f"Etapa '{label(STEP_LABELS, record['step'])}' falhou ({record['error']}); "
+        "as etapas seguintes não foram executadas"
+    )
+    return make_alert("OPS-01", "CRITICAL", "operations", message)
+
+
+def operations_alerts(runs: list[StepRecord]) -> list[Alert]:
+    """Falhas (OPS-01) e lentidão (OPS-02) na execução mais recente do pipeline."""
     alerts = []
-    auc_drop = row["auc"][0] - row["auc"][1]
-    if auc_drop >= AUC_DROP_CRITICAL:
-        alerts.append(_auc_alert(row, "PERF-02", "CRITICA", auc_drop))
-    elif auc_drop >= AUC_DROP_WARN:
-        alerts.append(_auc_alert(row, "PERF-01", "ALERTA", auc_drop))
-    default_before, default_after = row["inadimplencia_aprovados"]
-    if default_after - default_before >= APPROVED_DEFAULT_INCREASE_WARN:
-        alerts.append(_default_alert(row, default_before, default_after))
+    for record in latest_run(runs):
+        if record["status"] == "failed":
+            alerts.append(_failed_step_alert(record))
+            continue
+        slow = _slow_step_alert(record, _typical_duration(runs, record["step"], record["run_id"]))
+        if slow:
+            alerts.append(slow)
     return alerts
 
 
-def _auc_alert(row: PredictionRow, regra: str, severidade: Severity, drop: float) -> Alert:
-    return _alert(
-        regra,
-        severidade,
-        "desempenho",
-        f"AUC caiu {drop:.3f} em relação ao controle ({row['auc'][0]:.3f} → {row['auc'][1]:.3f})",
-        mes=row["mes"],
-    )
-
-
-def _default_alert(row: PredictionRow, before: float, after: float) -> Alert:
-    return _alert(
-        "PERF-03",
-        "ALERTA",
-        "desempenho",
-        f"Inadimplência da carteira aprovada subiu de {before:.2%} para {after:.2%}",
-        mes=row["mes"],
-    )
+def _sort_key(alert: Alert) -> tuple[int, int]:
+    return alert["month"] or 0, CATEGORY_ORDER.index(alert["category"])
 
 
 def evaluate_alerts(snapshot: Snapshot) -> list[Alert]:
-    """Todos os alertas do pipeline, na ordem de mês e de categoria."""
-    alerts: list[Alert] = []
+    """Todos os alertas: operação primeiro, depois por mês e categoria."""
+    alerts = operations_alerts(snapshot.runs)
     for event in snapshot.events:
         alerts.extend(batch_alerts(event))
-    for month in snapshot.months:
+    for month in snapshot.drift_months:
         alerts.extend(drift_alerts(month))
-    for row in snapshot.predictions:
-        alerts.extend(performance_alerts(row))
-    return sorted(alerts, key=lambda alert: (alert["mes"] or 0, alert["categoria"]))
+    for performance in snapshot.performance:
+        alerts.extend(performance_alerts(performance, snapshot.baseline))
+    return sorted(alerts, key=_sort_key)

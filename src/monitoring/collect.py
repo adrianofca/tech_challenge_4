@@ -1,49 +1,53 @@
 """Coleta centralizada dos sinais de observabilidade (Etapa 3).
 
-Lê somente artefatos já gerados pelas Etapas 1 e 2 — nenhum dado de cliente:
+Lê somente artefatos JSON já gerados pelo pipeline — nenhum dado de cliente:
 
-- reports/validation/*.json          resultado do contrato por lote (logs de ingestão)
-- reports/drift/drift_metrics.json   PSI e KS por variável e por mês (testes de drift)
-- reports/drift/predictions.md       desempenho do modelo: controle x drift por mês
-- models/baseline_metadata.json      versão e linhagem do modelo em produção
-
-Usa apenas a biblioteca padrão, para rodar sem as dependências de ML.
+- reports/validation/*.json                     contrato por lote (logs de ingestão)
+- reports/drift/drift_metrics.json              PSI e KS por variável e por mês
+- reports/drift/predictions_metrics.json        desempenho por mês: controle e drift
+- models/baseline_metadata.json                 versão, linhagem e métricas de validação
+- reports/observability/pipeline_runs.jsonl     status, duração e memória das etapas
 """
 
 import json
 import re
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, TypedDict
+from typing import Any, Literal, TypedDict
+
+from src.config import RUN_LOG_NAME
+from src.drift.predictions import MonthPerformance
+from src.model.metrics import CreditMetrics
+from src.monitoring.runlog import StepRecord, load_records
 
 MONTH_PATTERN = re.compile(r"production_M(\d+)$")
+BatchKind = Literal["production", "demo", "curation"]
 
 
 class BatchEvent(TypedDict):
     """Um lote validado pelo contrato de dados (Etapa 1)."""
 
-    lote: str
-    tipo: str  # producao | demo | curadoria
-    mes: int | None
+    batch_id: str
+    kind: BatchKind
+    month: int | None
     status: str
-    motivo: str
-    registros: int
-    validos: int
-    quarentena: int
-    taxa_quarentena: float
-    violacoes: dict[str, int]
-    avisos: dict[str, int]
-    validado_em: str
+    reason: str
+    n_rows: int
+    n_valid: int
+    n_quarantined: int
+    failure_rate: float
+    violations: dict[str, int]
+    warnings: dict[str, int]
+    validated_at: str
 
 
-class PredictionRow(TypedDict):
-    """Desempenho de um mês: controle (sem drift) → produção com drift."""
+class DriftMonth(TypedDict):
+    """PSI e p-valor do KS por variável monitorada em um mês (Etapa 2)."""
 
-    mes: int
-    auc: tuple[float, float]
-    ks: tuple[float, float]
-    aprovacao: tuple[float, float]
-    inadimplencia_aprovados: tuple[float, float]
+    month: int
+    intensity: float
+    psi: dict[str, float]
+    ks: dict[str, float]
 
 
 @dataclass(frozen=True)
@@ -51,18 +55,25 @@ class Snapshot:
     """Todos os sinais lidos de uma vez, prontos para avaliação."""
 
     events: list[BatchEvent]
-    months: list[dict[str, Any]]
-    predictions: list[PredictionRow]
+    drift_generated_at: str
+    drift_months: list[DriftMonth]
+    performance: list[MonthPerformance]
     model: dict[str, Any]
+    runs: list[StepRecord]
+
+    @property
+    def baseline(self) -> CreditMetrics:
+        """Métricas de validação do modelo: a linha de base dos alertas de desempenho."""
+        return self.model["metrics"]["validation"]
 
 
-def batch_type(batch_id: str) -> str:
+def batch_kind(batch_id: str) -> BatchKind:
     """Classifica o lote: cenários de demonstração, saneamento histórico ou produção."""
     if batch_id.startswith("demo_"):
         return "demo"
     if batch_id.endswith("_curation"):
-        return "curadoria"
-    return "producao"
+        return "curation"
+    return "production"
 
 
 def _batch_month(batch_id: str) -> int | None:
@@ -72,80 +83,45 @@ def _batch_month(batch_id: str) -> int | None:
 
 def _to_batch_event(raw: dict[str, Any]) -> BatchEvent:
     return BatchEvent(
-        lote=raw["batch_id"],
-        tipo=batch_type(raw["batch_id"]),
-        mes=_batch_month(raw["batch_id"]),
+        batch_id=raw["batch_id"],
+        kind=batch_kind(raw["batch_id"]),
+        month=_batch_month(raw["batch_id"]),
         status=raw["status"],
-        motivo=raw["reason"],
-        registros=raw["n_rows"],
-        validos=raw["n_valid"],
-        quarentena=raw["n_quarantined"],
-        taxa_quarentena=raw["failure_rate"],
-        violacoes=raw["violations_by_rule"],
-        avisos=raw["warnings_by_rule"],
-        validado_em=raw["validated_at"],
+        reason=raw["reason"],
+        n_rows=raw["n_rows"],
+        n_valid=raw["n_valid"],
+        n_quarantined=raw["n_quarantined"],
+        failure_rate=raw["failure_rate"],
+        violations=raw["violations_by_rule"],
+        warnings=raw["warnings_by_rule"],
+        validated_at=raw["validated_at"],
     )
+
+
+def _read_json(path: Path) -> Any:  # noqa: ANN401 — documento JSON genérico
+    return json.loads(path.read_text(encoding="utf-8"))
 
 
 def load_batch_events(validation_dir: Path) -> list[BatchEvent]:
     """Lê os resumos de validação e devolve os lotes ordenados por nome."""
-    files = sorted(validation_dir.glob("*.json"))
-    raws = [json.loads(path.read_text(encoding="utf-8")) for path in files]
-    return [_to_batch_event(raw) for raw in raws]
-
-
-def load_drift_months(metrics_file: Path) -> list[dict[str, Any]]:
-    """Métricas de drift por mês (PSI e KS por variável), geradas pela Etapa 2."""
-    document = json.loads(metrics_file.read_text(encoding="utf-8"))
-    return document["months"]
-
-
-def parse_pair(cell: str) -> tuple[float, float]:
-    """Converte 'antes → depois' (valores com % ou decimais) em dois floats."""
-    before, after = (part.strip() for part in cell.split("→"))
-    return _parse_number(before), _parse_number(after)
-
-
-def _parse_number(text: str) -> float:
-    if text.endswith("%"):
-        return float(text[:-1]) / 100
-    return float(text)
-
-
-def parse_predictions(report_file: Path) -> list[PredictionRow]:
-    """Lê a tabela de predições (Etapa 2) gerada em Markdown."""
-    lines = report_file.read_text(encoding="utf-8").splitlines()
-    table_lines = [line for line in lines if line.startswith("|")]
-    header = [cell.strip() for cell in table_lines[0].strip("|").split("|")]
-    return [_prediction_row(dict(zip(header, _cells(line)))) for line in table_lines[2:]]
-
-
-def _cells(line: str) -> list[str]:
-    return [cell.strip() for cell in line.strip("|").split("|")]
-
-
-def _prediction_row(cells: dict[str, str]) -> PredictionRow:
-    return PredictionRow(
-        mes=int(cells["mês"]),
-        auc=parse_pair(cells["auc"]),
-        ks=parse_pair(cells["ks"]),
-        aprovacao=parse_pair(cells["aprovação"]),
-        inadimplencia_aprovados=parse_pair(cells["inadimplência_aprovados"]),
-    )
+    return [_to_batch_event(_read_json(path)) for path in sorted(validation_dir.glob("*.json"))]
 
 
 def load_model_info(metadata_file: Path) -> dict[str, Any]:
-    """Versão, linhagem e métricas de validação do modelo em produção."""
-    metadata = json.loads(metadata_file.read_text(encoding="utf-8"))
+    """Versão, linhagem, corte de decisão e métricas de validação do modelo."""
+    metadata = _read_json(metadata_file)
     keys = ("model_version", "algorithm", "lineage", "decision_threshold", "metrics")
     return {key: metadata[key] for key in keys}
 
 
 def collect_snapshot(reports_dir: Path, models_dir: Path) -> Snapshot:
-    """Reúne as três fontes de observabilidade em um único retrato do pipeline."""
+    """Reúne todas as fontes de observabilidade em um único retrato do pipeline."""
+    drift = _read_json(reports_dir / "drift" / "drift_metrics.json")
     return Snapshot(
         events=load_batch_events(reports_dir / "validation"),
-        months=load_drift_months(reports_dir / "drift" / "drift_metrics.json"),
-        predictions=parse_predictions(reports_dir / "drift" / "predictions.md"),
+        drift_generated_at=drift["generated_at"],
+        drift_months=drift["months"],
+        performance=_read_json(reports_dir / "drift" / "predictions_metrics.json")["months"],
         model=load_model_info(models_dir / "baseline_metadata.json"),
+        runs=load_records(reports_dir / "observability" / RUN_LOG_NAME),
     )
